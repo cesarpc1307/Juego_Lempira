@@ -1,4 +1,4 @@
-/* === MODULE: DATA === */
+/* === START MODULE: DATA === */
     (() => {
       "use strict";
 
@@ -717,3 +717,4 @@
         CODEX_ENEMIES
       });
     })();
+    /* === END MODULE: DATA === */

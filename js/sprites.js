@@ -1,4 +1,4 @@
-/* === MODULE: SPRITES === */
+/* === START MODULE: SPRITES === */
     (() => {
       "use strict";
 
@@ -522,3 +522,4 @@
       window.CerquinApp = window.CerquinApp || {};
       window.CerquinApp.drawCartoonSprite = drawCharacterSprite;
     })();
+    /* === END MODULE: SPRITES === */

@@ -1,4 +1,4 @@
-/* === MODULE: GAME === */
+/* === START MODULE: GAME === */
     (() => {
       "use strict";
 
@@ -413,9 +413,12 @@
           offset += localHeader.length + dataBytes.length;
         }
 
-        const centralSize = centralRecords.reduce((acc, r) => acc + r.length, 0);
-        const endRecord = new Uint8Array(22);
-        const ev = new DataView(endRecord.buffer);
+        // Registro de fin de directorio central (EOCD) y cierre de buildZipBlob
+        let centralSize = 0;
+        for (const cr of centralRecords) centralSize += cr.length;
+
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
         ev.setUint32(0, 0x06054b50, true);
         ev.setUint16(4, 0, true);
         ev.setUint16(6, 0, true);
@@ -425,23 +428,18 @@
         ev.setUint32(16, offset, true);
         ev.setUint16(20, 0, true);
 
-        return new Blob([...fileRecords, ...centralRecords, endRecord], { type: "application/zip" });
+        return new Blob([...fileRecords, ...centralRecords, eocd], { type: "application/zip" });
       }
 
+      // Conversión y renderizado de íconos y sprites PNG para la carpeta ZIP
       function dataURLToUint8Array(dataURL) {
-        const base64 = dataURL.split(",")[1];
-        const bin = atob(base64);
-        const arr = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        return arr;
-      }
-
-      function renderSpritePngBytes(kind, rank = 1) {
-        const c = document.createElement("canvas");
-        c.width = 160;
-        c.height = 160;
-        drawCartoonSprite(c.getContext("2d"), kind, 80, 96, 132, { rank });
-        return dataURLToUint8Array(c.toDataURL("image/png"));
+        const base64 = dataURL.split(",")[1] || "";
+        const binStr = atob(base64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        return bytes;
       }
 
       function renderIconDataURL(size) {
@@ -449,13 +447,58 @@
         c.width = size;
         c.height = size;
         const g = c.getContext("2d");
-        g.fillStyle = "#2b4933";
+        const grad = g.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, "#4b7a44");
+        grad.addColorStop(1, "#1e351c");
+        g.fillStyle = grad;
         g.fillRect(0, 0, size, size);
+
         g.strokeStyle = "#f5b82e";
-        g.lineWidth = size * 0.04;
-        g.strokeRect(size * 0.04, size * 0.04, size * 0.92, size * 0.92);
-        drawCartoonSprite(g, "lempira", size * 0.5, size * 0.62, size * 0.72, { rank: 2 });
+        g.lineWidth = Math.max(4, size * 0.04);
+        g.strokeRect(size * 0.06, size * 0.06, size * 0.88, size * 0.88);
+
+        g.fillStyle = "#d9a45b";
+        g.strokeStyle = "#2c1e12";
+        g.lineWidth = Math.max(2, size * 0.025);
+        g.beginPath();
+        g.moveTo(size * 0.14, size * 0.8);
+        g.lineTo(size * 0.32, size * 0.35);
+        g.lineTo(size * 0.48, size * 0.5);
+        g.lineTo(size * 0.65, size * 0.25);
+        g.lineTo(size * 0.86, size * 0.8);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.strokeStyle = "#ffd95a";
+        g.lineWidth = Math.max(3, size * 0.035);
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(size * 0.24, size * 0.24);
+        g.lineTo(size * 0.76, size * 0.76);
+        g.moveTo(size * 0.76, size * 0.24);
+        g.lineTo(size * 0.24, size * 0.76);
+        g.stroke();
+
         return c.toDataURL("image/png");
+      }
+
+      function renderSpritePngBytes(kind, rank = 1) {
+        const c = document.createElement("canvas");
+        c.width = 128;
+        c.height = 128;
+        const g = c.getContext("2d");
+        drawCartoonSprite(g, kind, 64, 74, 102, { rank });
+        return dataURLToUint8Array(c.toDataURL("image/png"));
+      }
+
+      function extractModuleCode(fullScript, name) {
+        const startTag = `/* === START MODULE: ${name} === */`;
+        const endTag = `/* === END MODULE: ${name} === */`;
+        const startIdx = fullScript.indexOf(startTag);
+        const endIdx = fullScript.indexOf(endTag);
+        if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) return "";
+        return fullScript.slice(startIdx, endIdx + endTag.length).trim();
       }
 
       function exportProjectAsZip() {
@@ -464,12 +507,45 @@
         const scriptEls = Array.from(document.querySelectorAll("script"));
         const fullScript = scriptEls.map(s => s.textContent).join("\n");
 
-        const mAudio = fullScript.indexOf("/* === MODULE: AUDIO === */");
-        const mData = fullScript.indexOf("/* === MODULE: DATA === */");
-        const mSprites = fullScript.indexOf("/* === MODULE: SPRITES === */");
-        const mGame = fullScript.indexOf("/* === MODULE: GAME === */");
+        const audioJs = extractModuleCode(fullScript, "AUDIO");
+        const dataJs = extractModuleCode(fullScript, "DATA");
+        const spritesJs = extractModuleCode(fullScript, "SPRITES");
+        const gameJs = extractModuleCode(fullScript, "GAME");
 
         const docClone = document.documentElement.cloneNode(true);
+
+        // Restablecer el estado visual inicial limpio en el HTML exportado
+        const cloneBody = docClone.querySelector("body");
+        if (cloneBody) cloneBody.className = "";
+
+        const cloneStart = docClone.querySelector("#start-screen");
+        if (cloneStart) cloneStart.classList.remove("hidden");
+
+        const cloneGame = docClone.querySelector("#game-screen");
+        if (cloneGame) cloneGame.classList.add("hidden");
+
+        [
+          "#story-modal",
+          "#codex-modal",
+          "#village-modal",
+          "#profiles-modal",
+          "#settings-modal",
+          "#install-modal",
+          "#end-modal",
+          "#cell-action-menu",
+          "#wave-countdown-banner"
+        ].forEach((sel) => {
+          const el = docClone.querySelector(sel);
+          if (el) el.classList.add("hidden");
+        });
+
+        docClone.querySelectorAll(".nav-focus").forEach((el) => el.classList.remove("nav-focus"));
+
+        ["#scenario-list", "#osk-grid", "#codex-grid", "#village-grid", "#profiles-list"].forEach((sel) => {
+          const el = docClone.querySelector(sel);
+          if (el) el.innerHTML = "";
+        });
+
         const cloneStyle = docClone.querySelector("style");
         if (cloneStyle) {
           const link = document.createElement("link");
@@ -477,10 +553,13 @@
           link.href = "css/styles.css";
           cloneStyle.replaceWith(link);
         }
+
         const cloneScripts = Array.from(docClone.querySelectorAll("script"));
-        cloneScripts.forEach((s, idx) => {
-          if (idx === 0) {
-            const replacement = ["js/audio.js", "js/data.js", "js/sprites.js", "js/game.js"].map(src => {
+        let replacedScripts = false;
+        cloneScripts.forEach((s) => {
+          if (!replacedScripts && s.textContent.includes("/* === START MODULE:")) {
+            replacedScripts = true;
+            const replacement = ["js/audio.js", "js/data.js", "js/sprites.js", "js/game.js"].map((src) => {
               const sc = document.createElement("script");
               sc.src = src;
               return sc;
@@ -494,10 +573,10 @@
         const zipEntries = [
           { path: "index.html", data: "<!DOCTYPE html>\n" + docClone.outerHTML },
           { path: "css/styles.css", data: cssText },
-          { path: "js/audio.js", data: fullScript.slice(mAudio, mData).trim() },
-          { path: "js/data.js", data: fullScript.slice(mData, mSprites).trim() },
-          { path: "js/sprites.js", data: fullScript.slice(mSprites, mGame).trim() },
-          { path: "js/game.js", data: fullScript.slice(mGame).trim() },
+          { path: "js/audio.js", data: audioJs },
+          { path: "js/data.js", data: dataJs },
+          { path: "js/sprites.js", data: spritesJs },
+          { path: "js/game.js", data: gameJs },
           { path: ".nojekyll", data: "" },
           { path: "assets/icon-192.png", data: dataURLToUint8Array(renderIconDataURL(192)) },
           { path: "assets/icon-512.png", data: dataURLToUint8Array(renderIconDataURL(512)) },
@@ -2868,3 +2947,4 @@
       updateStartFocus();
       requestAnimationFrame(mainLoop);
     })();
+    /* === END MODULE: GAME === */
