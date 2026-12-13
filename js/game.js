@@ -490,32 +490,38 @@ self.addEventListener("fetch", (event) => {
 - \`js/game.js\`: Motor táctico, control por flechas/Bluetooth y soporte PWA.
 - \`manifest.json\` y \`sw.js\`: Configuración para instalar como aplicación móvil (PWA).
 - \`assets/\`: Íconos de la aplicación e imágenes PNG de cada personaje y tropa.
+
+## Publicar en GitHub Pages
+1. Sube todos estos archivos directamente a la **raíz** de tu repositorio público en GitHub.
+2. Entra en **Settings > Pages**.
+3. En **Source**, elige **Deploy from a branch**, selecciona la rama \`main\` y la carpeta \`/ (root)\`, y haz clic en **Save**.
 `;
 
         const zipEntries = [
-          { path: "guardianes-de-cerquin/index.html", data: separatedHtml },
-          { path: "guardianes-de-cerquin/css/styles.css", data: cssText },
-          { path: "guardianes-de-cerquin/js/audio.js", data: audioJs },
-          { path: "guardianes-de-cerquin/js/data.js", data: dataJs },
-          { path: "guardianes-de-cerquin/js/sprites.js", data: spritesJs },
-          { path: "guardianes-de-cerquin/js/game.js", data: gameJs },
-          { path: "guardianes-de-cerquin/manifest.json", data: manifestJson },
-          { path: "guardianes-de-cerquin/sw.js", data: swJs },
-          { path: "guardianes-de-cerquin/README.md", data: readmeMd },
-          { path: "guardianes-de-cerquin/assets/icon-192.png", data: dataURLToUint8Array(renderIconDataURL(192)) },
-          { path: "guardianes-de-cerquin/assets/icon-512.png", data: dataURLToUint8Array(renderIconDataURL(512)) },
-          { path: "guardianes-de-cerquin/assets/sprites/guerrero-lenca.png", data: renderSpritePngBytes("warrior", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/arquero-cerquin.png", data: renderSpritePngBytes("warrior", 2) },
-          { path: "guardianes-de-cerquin/assets/sprites/capitan-aliado.png", data: renderSpritePngBytes("warrior", 3) },
-          { path: "guardianes-de-cerquin/assets/sprites/lempira.png", data: renderSpritePngBytes("lempira", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/atalaya-vigia.png", data: renderSpritePngBytes("tower", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/doncella-sierra.png", data: renderSpritePngBytes("maiden", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/sabia-montana.png", data: renderSpritePngBytes("wise", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/tropa-pie.png", data: renderSpritePngBytes("footman", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/soldado-caballo.png", data: renderSpritePngBytes("cavalry", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/arcabucero.png", data: renderSpritePngBytes("arquebusier", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/emisario.png", data: renderSpritePngBytes("emissary", 1) },
-          { path: "guardianes-de-cerquin/assets/sprites/alonso-de-caceres.png", data: renderSpritePngBytes("caceres", 1) }
+          { path: "index.html", data: separatedHtml },
+          { path: "css/styles.css", data: cssText },
+          { path: "js/audio.js", data: audioJs },
+          { path: "js/data.js", data: dataJs },
+          { path: "js/sprites.js", data: spritesJs },
+          { path: "js/game.js", data: gameJs },
+          { path: "manifest.json", data: manifestJson },
+          { path: "sw.js", data: swJs },
+          { path: ".nojekyll", data: "" },
+          { path: "README.md", data: readmeMd },
+          { path: "assets/icon-192.png", data: dataURLToUint8Array(renderIconDataURL(192)) },
+          { path: "assets/icon-512.png", data: dataURLToUint8Array(renderIconDataURL(512)) },
+          { path: "assets/sprites/guerrero-lenca.png", data: renderSpritePngBytes("warrior", 1) },
+          { path: "assets/sprites/arquero-cerquin.png", data: renderSpritePngBytes("warrior", 2) },
+          { path: "assets/sprites/capitan-aliado.png", data: renderSpritePngBytes("warrior", 3) },
+          { path: "assets/sprites/lempira.png", data: renderSpritePngBytes("lempira", 1) },
+          { path: "assets/sprites/atalaya-vigia.png", data: renderSpritePngBytes("tower", 1) },
+          { path: "assets/sprites/doncella-sierra.png", data: renderSpritePngBytes("maiden", 1) },
+          { path: "assets/sprites/sabia-montana.png", data: renderSpritePngBytes("wise", 1) },
+          { path: "assets/sprites/tropa-pie.png", data: renderSpritePngBytes("footman", 1) },
+          { path: "assets/sprites/soldado-caballo.png", data: renderSpritePngBytes("cavalry", 1) },
+          { path: "assets/sprites/arcabucero.png", data: renderSpritePngBytes("arquebusier", 1) },
+          { path: "assets/sprites/emisario.png", data: renderSpritePngBytes("emissary", 1) },
+          { path: "assets/sprites/alonso-de-caceres.png", data: renderSpritePngBytes("caceres", 1) }
         ];
 
         const zipBlob = createZipArchive(zipEntries);
