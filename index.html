@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<script data-gemini-client-app-runtime="true" data-bard-client-injected="true">(function() {
+  // Rate limit: cap messages per 1000ms window to avoid freezing parent window on infinite log loops
+  var MAX_MESSAGES_PER_SEC = 100;
+  var windowStart = Date.now();
+  var sentCount = 0;
+  function postToParent(msg) {
+    var now = Date.now();
+    if (now - windowStart >= 1000) {
+      windowStart = now;
+      sentCount = 0;
+    }
+    if (sentCount >= MAX_MESSAGES_PER_SEC) {
+      return;
+    }
+    sentCount++;
+    window.parent.postMessage(msg, '*');
+  }
+
+  // 1. Console & Error Interception
+  var originalConsoleLog = console.log;
+  var originalConsoleWarn = console.warn;
+  var originalConsoleError = console.error;
+
+  function stringifyArg(arg) {
+    if (arg instanceof Error) {
+      return arg.message || String(arg);
+    }
+    if (typeof arg === 'object' && arg !== null) {
+      try {
+        return JSON.stringify(arg);
+      } catch (e) {
+        return '[Circular Object]';
+      }
+    }
+    return String(arg);
+  }
+
+  function stringifyArgs(args) {
+    var parts = [];
+    for (var i = 0; i < args.length; i++) {
+      parts.push(stringifyArg(args[i]));
+    }
+    return parts.join(' ');
+  }
+
+  function getErrorDetails(err) {
+    if (err instanceof Error) {
+      return {
+        message: err.message || String(err),
+        name: err.name || 'Error',
+        stack: err.stack || null
+      };
+    }
+    try {
+      return {
+        message: typeof err === 'string' ? err : JSON.stringify(err),
+        name: 'UnknownErrorType',
+        stack: null
+      };
+    } catch (e) {
+      return {
+        message: String(err),
+        name: 'UnknownErrorType',
+        stack: null
+      };
+    }
+  }
+
+  console.log = function() {
+    var args = Array.prototype.slice.call(arguments);
+    var message = stringifyArgs(args);
+    postToParent({
+      type: 'log',
+      level: 'log',
+      message: message,
+      timestamp: Date.now()
+    });
+    if (originalConsoleLog) {
+      originalConsoleLog.apply(console, args);
+    }
+  };
+
+  console.warn = function() {
+    var args = Array.prototype.slice.call(arguments);
+    var message = stringifyArgs(args);
+    postToParent({
+      type: 'log',
+      level: 'warn',
+      message: message,
+      timestamp: Date.now()
+    });
+    if (originalConsoleWarn) {
+      originalConsoleWarn.apply(console, args);
+    }
+  };
+
+  console.error = function() {
+    var args = Array.prototype.slice.call(arguments);
+    var errArg = null;
+    for (var i = 0; i < args.length; i++) {
+      if (args[i] instanceof Error || (args[i] && typeof args[i] === 'object' && 'stack' in args[i])) {
+        errArg = args[i];
+        break;
+      }
+    }
+    var first = args[0];
+    var details = getErrorDetails(errArg || first);
+    var name = first instanceof Error ? getErrorDetails(first).name : 'ConsoleLoggedError';
+    var message = args.length > 1 ? stringifyArgs(args) : details.message;
+    postToParent({
+      type: 'error',
+      source: 'CONSOLE_ERROR',
+      message: message,
+      name: name,
+      stack: details.stack,
+      timestamp: Date.now()
+    });
+    if (originalConsoleError) {
+      originalConsoleError.apply(console, args);
+    }
+  };
+
+  window.addEventListener('error', function(event) {
+    var details = event.error ? getErrorDetails(event.error) : {
+      message: event.message || 'Script error',
+      name: 'GlobalError',
+      stack: null
+    };
+    postToParent({
+      type: 'error',
+      source: 'global',
+      message: details.message,
+      name: details.name,
+      stack: details.stack,
+      timestamp: Date.now()
+    });
+  });
+
+  window.addEventListener('unhandledrejection', function(event) {
+    var details = getErrorDetails(event.reason);
+    postToParent({
+      type: 'error',
+      source: 'unhandledrejection',
+      message: details.message || 'Unhandled Promise Rejection',
+      name: details.name || 'UnhandledRejection',
+      stack: details.stack,
+      timestamp: Date.now()
+    });
+  });
+
+  // 2. Prevent Scroll Chaining
+(function() {
+  if (window.__GEMINI_SCROLL_CHAINING_GUARD_INSTALLED__) {
+    return;
+  }
+  window.__GEMINI_SCROLL_CHAINING_GUARD_INSTALLED__ = true;
+
+  var SCROLL_KEYS = {
+    'ArrowUp': 1, 'ArrowDown': 1, 'ArrowLeft': 1, 'ArrowRight': 1,
+    ' ': 1, 'Spacebar': 1, 'PageUp': 1, 'PageDown': 1, 'Home': 1, 'End': 1
+  };
+  var HORIZONTAL_KEYS = { 'ArrowLeft': 1, 'ArrowRight': 1 };
+  var SPACE_KEYS = { ' ': 1, 'Spacebar': 1 };
+  var INTERACTIVE_SPACE_SELECTOR =
+    "button, a, summary, [role='button'], [role='checkbox'], [role='tab'], [role='switch'], [role='menuitem'], [role='option'], [role='radio'], [role='slider']";
+
+  function isTextEntryTarget(target) {
+    if (!target) return false;
+    var tagName = target.tagName;
+    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
+      tagName === 'SELECT' || target.isContentEditable === true;
+  }
+
+  function isInteractiveSpaceTarget(target) {
+    if (!target) return false;
+    var tagName = target.tagName;
+    if (tagName === 'BUTTON' || tagName === 'A' || tagName === 'SUMMARY') {
+      return true;
+    }
+    return typeof target.closest === 'function' && Boolean(target.closest(INTERACTIVE_SPACE_SELECTOR));
+  }
+
+  function canScroll(node, horizontal) {
+    var overflows = horizontal ? node.scrollWidth > node.clientWidth
+                               : node.scrollHeight > node.clientHeight;
+    if (!overflows) return false;
+    var style = window.getComputedStyle(node);
+    var overflow = horizontal ? style.overflowX : style.overflowY;
+    return overflow === 'auto' || overflow === 'scroll';
+  }
+
+  function hasScrollableAncestor(target, horizontal) {
+    var node = target;
+    while (node && node !== document.documentElement) {
+      if (canScroll(node, horizontal)) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  function rootCanScroll(horizontal) {
+    var scroller = document.scrollingElement || document.documentElement;
+    if (!scroller) return false;
+    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
+                      : scroller.scrollHeight > window.innerHeight + 1;
+  }
+
+  window.addEventListener('keydown', function(event) {
+    if (!SCROLL_KEYS[event.key]) return;
+    if (event.defaultPrevented) return;
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (isTextEntryTarget(event.target)) return;
+    if (SPACE_KEYS[event.key] && isInteractiveSpaceTarget(event.target)) return;
+
+    var horizontal = !!HORIZONTAL_KEYS[event.key];
+    if (rootCanScroll(horizontal)) return;
+    if (hasScrollableAncestor(event.target, horizontal)) return;
+
+    event.preventDefault();
+  }, { passive: false });
+})();
+})();</script>
+<script data-bard-client-injected="true">(function() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return;
+  }
+  var SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+  var PROTOCOL_RELATIVE_RE = /^\/\/[^/\s\\]/;
+
+  function postBlocked(href) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        {
+          type: 'blockedRelativeNavigation',
+          href: typeof href === 'string' ? href.slice(0, 200) : ''
+        },
+        '*'
+      );
+    }
+  }
+
+  function parseHttpUrl(raw) {
+    try {
+      var parsed = new URL(raw);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed;
+      }
+    } catch (err) {}
+    return null;
+  }
+
+  // SafeContentFrame runs on protocol 'blob:' with origin 'https://<hash>.scf.usercontent.goog'
+  // (or on 'https:' under unsafeDocumentWrite), so compare origin regardless of loc.protocol.
+  function isSameSandboxOriginHttpUrl(parsed) {
+    var loc = window.location;
+    return Boolean(loc && loc.origin && loc.origin !== 'null' && parsed.origin === loc.origin);
+  }
+
+  function isSameDocumentHashUrl(parsed) {
+    var loc = window.location;
+    if (!loc || !parsed.hash) {
+      return false;
+    }
+    return (
+      parsed.protocol === loc.protocol &&
+      parsed.origin === loc.origin &&
+      parsed.pathname === loc.pathname &&
+      parsed.search === loc.search
+    );
+  }
+
+  // Action-less forms and href="" resolve to the current blob: URL (plus a query string for GET),
+  // which cannot be re-fetched and lands on an error page instead of reloading the preview.
+  function isCurrentBlobDocumentUrl(parsed) {
+    var loc = window.location;
+    if (!loc || loc.protocol !== 'blob:' || parsed.protocol !== 'blob:') {
+      return false;
+    }
+    var currentHref = typeof loc.href === 'string' ? loc.href : '';
+    return parsed.href.split(/[?#]/)[0] === currentHref.split(/[?#]/)[0];
+  }
+
+  function getExternalBaseUrl() {
+    var baseEl = document.querySelector('base[href]');
+    if (!baseEl) {
+      return null;
+    }
+    var rawBase = (baseEl.getAttribute('href') || '').trim();
+    if (!rawBase) {
+      return null;
+    }
+    var candidate = PROTOCOL_RELATIVE_RE.test(rawBase) ? 'https:' + rawBase : rawBase;
+    var parsed = parseHttpUrl(candidate);
+    if (!parsed || isSameSandboxOriginHttpUrl(parsed)) {
+      return null;
+    }
+    return parsed;
+  }
+
+  function getTargetElement(target) {
+    if (!target) {
+      return null;
+    }
+    return target.nodeType === 1 ? target : target.parentElement || null;
+  }
+
+  function isPrimaryUnmodifiedClick(event) {
+    return (
+      (typeof event.button !== 'number' || event.button === 0) &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    );
+  }
+
+  function openExternalUrl(url) {
+    if (typeof window.open === 'function') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  function handleExternalOrSameOriginHttp(event, rawHref, parsed, targetAttr, forceOpenInNewTab) {
+    if (isSameDocumentHashUrl(parsed)) {
+      return;
+    }
+    if (isSameSandboxOriginHttpUrl(parsed)) {
+      event.preventDefault();
+      postBlocked(rawHref);
+      return;
+    }
+    if ((forceOpenInNewTab || targetAttr !== '_blank') && isPrimaryUnmodifiedClick(event)) {
+      event.preventDefault();
+      openExternalUrl(parsed.href);
+    }
+  }
+
+  // Bubble phase on window so guest SPA routers and document click listeners that call
+  // event.preventDefault() run before this fallback intercepts the navigation.
+  window.addEventListener('click', function(event) {
+    if (event.defaultPrevented) {
+      return;
+    }
+    var element = getTargetElement(event.target);
+    if (!element || typeof element.closest !== 'function') {
+      return;
+    }
+    var anchor = element.closest('a[href], area[href]');
+    if (!anchor || anchor.hasAttribute('download')) {
+      return;
+    }
+    var rawHref = (anchor.getAttribute('href') || '').trim();
+    // Empty href="" is a cross-document navigation to the current document (or <base href>), so it
+    // falls through to the external-base / blocked handling below instead of returning early.
+    if (rawHref.charAt(0) === '#') {
+      return;
+    }
+    var targetAttr = (anchor.getAttribute('target') || '').trim().toLowerCase();
+    var isBlob = Boolean(window.location && window.location.protocol === 'blob:');
+
+    if (PROTOCOL_RELATIVE_RE.test(rawHref)) {
+      var protoUrl = parseHttpUrl('https:' + rawHref);
+      if (protoUrl) {
+        handleExternalOrSameOriginHttp(event, rawHref, protoUrl, targetAttr, isBlob);
+      }
+      return;
+    }
+
+    if (SCHEME_RE.test(rawHref)) {
+      var scheme = rawHref.slice(0, rawHref.indexOf(':') + 1).toLowerCase();
+      if (scheme === 'file:') {
+        event.preventDefault();
+        postBlocked(rawHref);
+        return;
+      }
+      if (scheme !== 'http:' && scheme !== 'https:') {
+        return;
+      }
+      var httpUrl = parseHttpUrl(rawHref);
+      if (httpUrl) {
+        handleExternalOrSameOriginHttp(event, rawHref, httpUrl, targetAttr, false);
+      }
+      return;
+    }
+
+    var externalBase = getExternalBaseUrl();
+    if (externalBase) {
+      try {
+        var resolvedExternal = new URL(rawHref, externalBase.href);
+        if (resolvedExternal.protocol === 'http:' || resolvedExternal.protocol === 'https:') {
+          if (targetAttr !== '_blank' && isPrimaryUnmodifiedClick(event)) {
+            event.preventDefault();
+            openExternalUrl(resolvedExternal.href);
+          }
+          return;
+        }
+      } catch (err) {}
+    }
+
+    event.preventDefault();
+    postBlocked(rawHref);
+  });
+
+  // Bubble-phase submit fallback so relative/same-origin/actionless <form> submissions are blocked
+  // on browsers without Navigation API and on target="_blank" forms while preserving SPA onSubmit
+  // handlers that call event.preventDefault() and in-document method="dialog" forms.
+  window.addEventListener('submit', function(event) {
+    if (event.defaultPrevented) {
+      return;
+    }
+    var element = getTargetElement(event.target);
+    if (!element) {
+      return;
+    }
+    var form =
+      element.tagName && element.tagName.toUpperCase() === 'FORM'
+        ? element
+        : typeof element.closest === 'function'
+          ? element.closest('form')
+          : null;
+    if (!form || typeof form.getAttribute !== 'function') {
+      return;
+    }
+    var submitter = event.submitter;
+    var hasSubmitterMethod = Boolean(
+      submitter && typeof submitter.hasAttribute === 'function' && submitter.hasAttribute('formmethod')
+    );
+    var method = (
+      (hasSubmitterMethod ? submitter.getAttribute('formmethod') : form.getAttribute('method')) || ''
+    )
+      .trim()
+      .toLowerCase();
+    if (method === 'dialog') {
+      return;
+    }
+    var hasSubmitterAction = Boolean(
+      submitter && typeof submitter.hasAttribute === 'function' && submitter.hasAttribute('formaction')
+    );
+    var rawAction = (
+      (hasSubmitterAction ? submitter.getAttribute('formaction') : form.getAttribute('action')) || ''
+    ).trim();
+
+    if (PROTOCOL_RELATIVE_RE.test(rawAction)) {
+      var protoActionUrl = parseHttpUrl('https:' + rawAction);
+      if (protoActionUrl && isSameSandboxOriginHttpUrl(protoActionUrl)) {
+        event.preventDefault();
+        postBlocked(rawAction);
+      }
+      return;
+    }
+
+    if (SCHEME_RE.test(rawAction)) {
+      var actionScheme = rawAction.slice(0, rawAction.indexOf(':') + 1).toLowerCase();
+      if (actionScheme === 'file:') {
+        event.preventDefault();
+        postBlocked(rawAction);
+        return;
+      }
+      if (actionScheme !== 'http:' && actionScheme !== 'https:') {
+        return;
+      }
+      var httpActionUrl = parseHttpUrl(rawAction);
+      if (httpActionUrl && isSameSandboxOriginHttpUrl(httpActionUrl)) {
+        event.preventDefault();
+        postBlocked(rawAction);
+      }
+      return;
+    }
+
+    var externalBase = getExternalBaseUrl();
+    if (externalBase) {
+      try {
+        var resolvedAction = new URL(rawAction, externalBase.href);
+        if (
+          (resolvedAction.protocol === 'http:' || resolvedAction.protocol === 'https:') &&
+          !isSameSandboxOriginHttpUrl(resolvedAction)
+        ) {
+          return;
+        }
+      } catch (err) {}
+    }
+
+    event.preventDefault();
+    postBlocked(rawAction);
+  });
+
+  // Defense-in-depth for cross-document relative navigations that bypass click/submit (for example
+  // programmatic form.submit() or clicks whose propagation was stopped without preventDefault).
+  if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+    window.navigation.addEventListener('navigate', function(event) {
+      if (
+        event.defaultPrevented ||
+        !event.cancelable ||
+        event.hashChange ||
+        event.downloadRequest ||
+        event.navigationType === 'reload'
+      ) {
+        return;
+      }
+      var dest = event.destination;
+      if (!dest || dest.sameDocument) {
+        return;
+      }
+      var destUrl = typeof dest.url === 'string' ? dest.url.trim() : '';
+      var isBlockedDest = false;
+      if (!destUrl || destUrl === 'about:blank' || destUrl === 'about:blank#blocked') {
+        isBlockedDest = true;
+      } else {
+        try {
+          var parsedDest = new URL(destUrl);
+          if (
+            parsedDest.protocol === 'file:' ||
+            ((parsedDest.protocol === 'http:' || parsedDest.protocol === 'https:') &&
+              isSameSandboxOriginHttpUrl(parsedDest)) ||
+            isCurrentBlobDocumentUrl(parsedDest)
+          ) {
+            isBlockedDest = true;
+          }
+        } catch (err) {
+          isBlockedDest = true;
+        }
+      }
+      if (!isBlockedDest) {
+        return;
+      }
+      event.preventDefault();
+      var sourceEl = event.sourceElement;
+      var reportedHref = '';
+      if (sourceEl && typeof sourceEl.getAttribute === 'function') {
+        reportedHref = (
+          sourceEl.getAttribute('formaction') ||
+          sourceEl.getAttribute('href') ||
+          sourceEl.getAttribute('action') ||
+          ''
+        ).trim();
+        if (!reportedHref && sourceEl.form && typeof sourceEl.form.getAttribute === 'function') {
+          reportedHref = (sourceEl.form.getAttribute('action') || '').trim();
+        }
+      }
+      if (
+        !reportedHref &&
+        destUrl &&
+        destUrl.charAt(0) !== ':' &&
+        destUrl.indexOf('blob:') !== 0 &&
+        destUrl !== 'about:blank' &&
+        destUrl !== 'about:blank#blocked'
+      ) {
+        reportedHref = destUrl;
+      }
+      postBlocked(reportedHref);
+    });
+  }
+})();</script>
+<script data-bard-client-injected="true" data-gemini-inline-edit="true">(function() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return;
+  }
+  document.addEventListener('input', function(event) {
+    var target = event.target;
+    if (
+      target &&
+      (target.isContentEditable === true ||
+        (typeof target.hasAttribute === 'function' && target.hasAttribute('contenteditable')))
+    ) {
+      if (!document.documentElement) {
+        return;
+      }
+      var clonedDoc = document.cloneNode(true);
+      var injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
+      for (var i = 0; i < injectedScripts.length; i++) {
+        if (injectedScripts[i].parentNode) {
+          injectedScripts[i].parentNode.removeChild(injectedScripts[i]);
+        }
+      }
+      window.parent.postMessage(
+        {
+          type: 'inlineEdit',
+          html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
+        },
+        '*'
+      );
+    }
+  });
+})();</script>
+<script data-bard-client-injected="true">(function() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return;
+  }
+  var OVERLAY_SELECTOR =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"][aria-expanded="true"]';
+
+  function isVisibleOverlay(element) {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (window.getComputedStyle(element).visibility === 'hidden') {
+      return false;
+    }
+    for (var cur = element; cur; cur = cur.parentElement) {
+      if (window.getComputedStyle(cur).display === 'none') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function hasOpenOverlay() {
+    var candidates = document.querySelectorAll(OVERLAY_SELECTOR);
+    for (var i = 0; i < candidates.length; i++) {
+      if (isVisibleOverlay(candidates[i])) {
+        return true;
+      }
+    }
+    try {
+      if (document.querySelector('[popover]:popover-open')) {
+        return true;
+      }
+    } catch (err) {}
+    return false;
+  }
+
+  function isNonEmptySearchInput(target) {
+    return Boolean(target) &&
+      target.tagName === 'INPUT' &&
+      typeof target.type === 'string' &&
+      target.type.toLowerCase() === 'search' &&
+      typeof target.value === 'string' &&
+      target.value.length > 0;
+  }
+
+  function hasTextSelection() {
+    var selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+    return Boolean(selection) && !selection.isCollapsed && String(selection.toString()).trim().length > 0;
+  }
+
+  function isPlainEscape(event) {
+    return event.key === 'Escape' &&
+      !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+      !event.isComposing && !event.repeat && event.keyCode !== 229;
+  }
+
+  var blockedOnCapture = false;
+  window.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+      blockedOnCapture =
+        hasOpenOverlay() || isNonEmptySearchInput(event.target) || hasTextSelection();
+    }
+  }, { capture: true });
+
+  window.addEventListener('keydown', function(event) {
+    if (!isPlainEscape(event) || event.defaultPrevented || blockedOnCapture) {
+      return;
+    }
+    setTimeout(function() {
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'escapeKey' }, '*');
+      }
+    }, 0);
+  });
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#273a29">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Guardianes Cerquín">
+  <link id="pwa-manifest-link" rel="manifest" href="manifest.json">
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="assets/icon-192.png">
+  <title>Guardianes de Cerquín: La Historia de Lempira</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== PANTALLA DE INICIO ==================== -->
+    <section id="start-screen" aria-label="Pantalla de inicio">
+      <div class="start-card">
+        <div class="start-top-bar">
+          <div class="start-brand">
+            <div class="emblem-wrap" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
+                <path d="M8 52L20 22L31 33L42 15L56 52H8Z" fill="#d9a45b" stroke="#2c1e12" stroke-width="3" stroke-linejoin="round"></path>
+                <line x1="14" y1="14" x2="50" y2="50" stroke="#ffd95a" stroke-width="4" stroke-linecap="round"></line>
+                <line x1="50" y1="14" x2="14" y2="50" stroke="#ffd95a" stroke-width="4" stroke-linecap="round"></line>
+              </svg>
+            </div>
+            <div>
+              <div class="game-subtitle">Departamento de Lempira • Honduras</div>
+              <h1 class="game-title">Guardianes de Cerquín: La Historia de Lempira</h1>
+            </div>
+          </div>
+
+          <div class="start-top-actions">
+            <button type="button" id="btn-open-install-start" class="btn-top-pill" aria-label="Instalar como aplicación">
+              <span>📲</span>
+              <span>Instalar App</span>
+            </button>
+            <button type="button" id="btn-download-zip-start" class="btn-top-pill" aria-label="Descargar carpeta ZIP">
+              <span>📦</span>
+              <span>Carpeta ZIP</span>
+            </button>
+            <button type="button" id="btn-open-catalog-start" class="btn-top-pill" aria-label="Catálogo de Personajes">
+              <span>📖</span>
+              <span>Catálogo</span>
+            </button>
+            <button type="button" id="btn-open-settings-start" class="btn-top-pill" aria-label="Configuración">
+              <span>⚙️</span>
+              <span>Ajustes</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="history-box">
+          <p class="history-text">
+            En las sierras del departamento de Lempira, el cacique Entepica y el valiente <strong>Lempira</strong> unieron a más de doscientos pueblos indígenas para defender sus cumbres. Desde <strong>Cerquín</strong>, <strong>Congolón</strong> y <strong>Coyocutena</strong> hasta <strong>Piedra Parada</strong>, guerreros, capitanes aliados, doncellas y sabias protegieron su libertad.
+          </p>
+        </div>
+
+        <div>
+          <span class="selector-label">Elige el escenario histórico (la cuadrícula crece en cada misión):</span>
+          <div class="scenario-grid" id="scenario-grid">
+            <button type="button" class="scenario-card selected nav-focus" data-scenario="0">
+              <div>
+                <strong>1. Peñón de Cerquín</strong>
+                <span>Mapa 14×8 • El Pacto de los Pueblos</span>
+              </div>
+              <span class="scenario-tag">5 Oleadas</span>
+            </button>
+            <button type="button" class="scenario-card" data-scenario="1">
+              <div>
+                <strong>2. Cumbre del Congolón</strong>
+                <span>Mapa 16×9 • Desfiladeros de Sierra</span>
+              </div>
+              <span class="scenario-tag">6 Oleadas</span>
+            </button>
+            <button type="button" class="scenario-card" data-scenario="2">
+              <div>
+                <strong>3. Sierra de Coyocutena</strong>
+                <span>Mapa 18×10 • Paso de Caballería</span>
+              </div>
+              <span class="scenario-tag">6 Oleadas</span>
+            </button>
+            <button type="button" class="scenario-card" data-scenario="3">
+              <div>
+                <strong>4. Piedra Parada</strong>
+                <span>Mapa 20×11 • Batalla Final</span>
+              </div>
+              <span class="scenario-tag">7 Oleadas</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="btn-start-game" class="btn-play">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          <span>Jugar Misión Seleccionada</span>
+        </button>
+
+        <p class="controls-hint">
+          Control Universal: Toca/Clic en el mapa • Teclado o Control Bluetooth (Rueda de direcciones ↑↓←→ + Botón Central OK).
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== PANTALLA DE JUEGO ==================== -->
+    <section id="game-screen" class="hidden" aria-label="Tablero de juego">
+      <header class="top-hud">
+        <div class="hud-stats">
+          <div class="stat-pill" id="pill-lives" title="Resistencia del Peñón">
+            <span>🛡️</span>
+            <span><strong id="hud-lives">12</strong></span>
+          </div>
+
+          <div class="stat-pill" id="pill-cacao" title="Semillas de Cacao">
+            <span>🌰</span>
+            <span><strong id="hud-cacao">130</strong></span>
+          </div>
+
+          <div class="stat-pill" title="Oleada actual">
+            <span>🚩</span>
+            <span><span id="hud-scenario-name">Cerquín</span> • Oleada <strong id="hud-wave">1</strong>/<strong id="hud-max-waves">5</strong></span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" id="btn-wave-action" class="btn-hud" data-hud-idx="0">
+            <span id="wave-btn-icon">▶</span>
+            <span id="wave-btn-text">Iniciar Oleada</span>
+          </button>
+          <button type="button" id="btn-open-catalog-game" class="btn-hud secondary" data-hud-idx="1" title="Catálogo de Personajes">
+            📖 Catálogo
+          </button>
+          <button type="button" id="btn-open-settings-game" class="btn-hud secondary" data-hud-idx="2" title="Configuración">
+            ⚙️
+          </button>
+          <button type="button" id="btn-back-menu" class="btn-hud secondary" data-hud-idx="3" title="Volver al inicio">
+            Inicio
+          </button>
+        </div>
+      </header>
+
+      <main id="canvas-wrapper">
+        <div id="toast-banner" role="status" aria-live="polite" class="visible">Preparando carpeta ZIP con HTML, CSS, JS e imágenes PNG...</div>
+
+        <!-- Aviso ilustrado de La Doncella o La Sabia -->
+        <div id="story-alert" class="hidden" role="alert">
+          <canvas id="story-avatar" class="story-avatar" width="80" height="80"></canvas>
+          <div class="story-content">
+            <div class="story-speaker" id="story-speaker">La Doncella de la Sierra</div>
+            <div class="story-message" id="story-message">¡Lempira, ten cuidado! Algunas tropas se acercan.</div>
+          </div>
+          <button type="button" id="btn-close-story" class="btn-hud secondary" style="min-height: 36px;">OK</button>
+        </div>
+
+        <!-- Menú contextual sobre casilla para Rueda de Direcciones + Botón Central OK -->
+        <div id="cell-action-menu" class="hidden" role="menu">
+          <div class="cell-menu-title" id="cell-menu-title">Casilla</div>
+          <div id="cell-menu-options" style="display:flex; flex-direction:column; gap:5px;"></div>
+        </div>
+
+        <canvas id="game-canvas" width="960" height="540" aria-label="Mapa táctico"></canvas>
+      </main>
+
+      <footer class="bottom-dock" id="bottom-dock">
+        <div id="dock-build-group" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button type="button" class="unit-btn" id="btn-unit-warrior" data-unit="warrior">
+            <span class="key-badge">1</span>
+            <canvas class="unit-icon" id="icon-warrior" width="64" height="64"></canvas>
+            <div class="unit-meta">
+              <span class="unit-name">Guerrero Lenca</span>
+              <span class="unit-desc">Barato y ágil • Evoluciona a Capitán</span>
+              <span class="unit-cost">🌰 25 Cacao</span>
+            </div>
+          </button>
+
+          <button type="button" class="unit-btn" id="btn-unit-lempira" data-unit="lempira">
+            <span class="key-badge">2</span>
+            <canvas class="unit-icon" id="icon-lempira" width="64" height="64"></canvas>
+            <div class="unit-meta">
+              <span class="unit-name">Lempira</span>
+              <span class="unit-desc">Arco largo • Gran alcance y daño</span>
+              <span class="unit-cost">🌰 85 Cacao</span>
+            </div>
+          </button>
+
+          <button type="button" class="unit-btn" id="btn-unit-tower" data-unit="tower">
+            <span class="key-badge">3</span>
+            <canvas class="unit-icon" id="icon-tower" width="64" height="64"></canvas>
+            <div class="unit-meta">
+              <span class="unit-name">Atalaya de Vigía</span>
+              <span class="unit-desc">Lanzas • 2× daño contra Caballos</span>
+              <span class="unit-cost">🌰 95 Cacao</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Panel rápido al seleccionar un defensor colocado: Mejorar / Mover / Quitar -->
+        <div id="upgrade-panel" class="hidden">
+          <div class="upgrade-info">
+            <strong id="selected-tower-title">Guerrero Lenca (Rango 1)</strong>
+            <span id="selected-tower-stats">Sube de rango para más vida y fuerza</span>
+          </div>
+          <button type="button" id="btn-upgrade-tower" class="btn-action-sm upgrade">⬆ Mejorar</button>
+          <button type="button" id="btn-move-tower" class="btn-action-sm move">⇄ Mover</button>
+          <button type="button" id="btn-remove-tower" class="btn-action-sm remove">✕ Quitar</button>
+          <button type="button" id="btn-close-upgrade" class="btn-action-sm" style="background:#fff;">Cerrar</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== MODAL CATÁLOGO (CÓDICE DE LEMPIRA) ==================== -->
+    <div id="catalog-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Catálogo de personajes">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">📖 Códice de Lempira: Personajes y Tropas</h2>
+          <button type="button" id="btn-close-catalog" class="btn-hud secondary" style="min-height:38px;">✕ Cerrar</button>
+        </div>
+        <div class="codex-tabs">
+          <button type="button" id="tab-defenders" class="codex-tab active">🛡️ Defensores y Rangos</button>
+          <button type="button" id="tab-enemies" class="codex-tab">⚔️ Tropas Invasoras</button>
+        </div>
+        <div class="codex-grid" id="codex-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL DE CONFIGURACIÓN ==================== -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Configuración">
+      <div class="modal-card" style="max-width: 490px;">
+        <div class="modal-header">
+          <h2 class="modal-title">⚙️ Configuración</h2>
+        </div>
+
+        <div class="settings-list">
+          <div class="setting-row" data-setting-idx="0">
+            <div class="setting-label">
+              <strong>Música de las Montañas</strong>
+              <span>Melodía tradicional sintetizada</span>
+            </div>
+            <button type="button" id="toggle-music" class="btn-toggle">Activada</button>
+          </div>
+
+          <div class="setting-row" data-setting-idx="1">
+            <div class="setting-label">
+              <strong>Volumen de Música</strong>
+              <span>Ajusta con botón o flechas ← →</span>
+            </div>
+            <div class="vol-controls">
+              <button type="button" id="vol-down" class="btn-vol" aria-label="Bajar volumen">−</button>
+              <strong id="vol-display" style="min-width: 40px; text-align: center;">50%</strong>
+              <button type="button" id="vol-up" class="btn-vol" aria-label="Subir volumen">+</button>
+            </div>
+          </div>
+
+          <div class="setting-row" data-setting-idx="2">
+            <div class="setting-label">
+              <strong>Efectos de Batalla</strong>
+              <span>Flechas, hondas, arcabuces y victorias</span>
+            </div>
+            <button type="button" id="toggle-sfx" class="btn-toggle">Activados</button>
+          </div>
+
+          <div class="setting-row" data-setting-idx="3">
+            <div class="setting-label">
+              <strong>Atajos Numéricos [1, 2, 3]</strong>
+              <span>Mostrar números rápidos en barra inferior</span>
+            </div>
+            <button type="button" id="toggle-hints" class="btn-toggle">Visibles</button>
+          </div>
+
+          <div class="setting-row" data-setting-idx="4">
+            <div class="setting-label">
+              <strong>Descargar Carpeta del Proyecto (.ZIP)</strong>
+              <span>HTML, CSS, JS separados e imágenes PNG</span>
+            </div>
+            <button type="button" id="btn-download-zip-settings" class="btn-toggle">Descargar</button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-open-install-settings" class="btn-hud secondary" style="min-height: 44px;">
+            📲 Instalar App
+          </button>
+          <button type="button" id="btn-close-settings" class="btn-hud" style="flex: 1; min-height: 44px;">
+            Listo y Volver
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL DE INSTALACIÓN MÓVIL (PWA) ==================== -->
+    <div id="install-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Instalar aplicación en celular">
+      <div class="modal-card" style="max-width: 470px;">
+        <div class="modal-header">
+          <h2 class="modal-title">📲 Instalar como Aplicación</h2>
+          <button type="button" id="btn-close-install-x" class="btn-hud secondary" style="min-height: 36px;">✕</button>
+        </div>
+
+        <div class="install-hero">
+          <canvas id="install-icon-canvas" class="install-icon-preview" width="96" height="96"></canvas>
+          <div>
+            <strong style="font-size: 0.98rem; color: var(--ink-dark); display: block;">Guardianes de Cerquín</strong>
+            <span style="font-size: 0.8rem; color: var(--ink-muted); font-weight: 600;">
+              Juega a pantalla completa desde tu inicio como una app nativa, sin barras de navegador.
+            </span>
+          </div>
+        </div>
+
+        <div id="install-manual-steps" class="install-steps">
+          <p><strong>📱 En Android (Chrome / Edge / Samsung):</strong> Toca el menú <strong>(⋮)</strong> arriba a la derecha y selecciona <strong>"Instalar aplicación"</strong> o <strong>"Agregar a pantalla principal"</strong>.</p>
+          <p><strong>🍎 En iPhone / iPad (Safari):</strong> Toca el botón <strong>Compartir (□↑)</strong> en la barra inferior y elige <strong>"Agregar a pantalla de inicio"</strong>.</p>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-trigger-pwa-install" class="btn-install-primary hidden">
+            📲 Instalar Ahora
+          </button>
+          <button type="button" id="btn-dismiss-install" class="btn-hud secondary" style="min-height: 44px;">
+            Ahora no
+          </button>
+          <button type="button" id="btn-never-install" class="btn-hud secondary" style="min-height: 44px;">
+            No mostrar más
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL DE FIN DE ESCENARIO ==================== -->
+    <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width: 500px; text-align: center;">
+        <div id="modal-badge" style="font-size: 2.6rem;">🏆</div>
+        <h2 class="modal-title" id="modal-title">¡Victoria!</h2>
+        <p class="modal-body" id="modal-body"></p>
+        <div class="modal-actions">
+          <button type="button" id="btn-modal-next" class="btn-hud">Siguiente Escenario ➔</button>
+          <button type="button" id="btn-modal-retry" class="btn-hud secondary">↻ Repetir</button>
+          <button type="button" id="btn-modal-home" class="btn-hud secondary">Inicio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/game.js"></script>
+  
+
+</body></html>
