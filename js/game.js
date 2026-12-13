@@ -4,9 +4,11 @@
       const {
         LencaAudioEngine,
         SCENARIOS,
+        VILLAGE_UPGRADES,
         ALLIED_CAPTAINS,
         UNIT_SPECS,
         ENEMY_SPECS,
+        generateSingleWave,
         buildWavesForScenario,
         CODEX_DEFENDERS,
         CODEX_ENEMIES,
@@ -17,44 +19,110 @@
       const audio = new LencaAudioEngine();
 
       /* =====================================================================
-         5. ESTADO GLOBAL DE LA APLICACIÓN Y DEL JUEGO
+         SISTEMA DE PERFILES / CUENTAS GUARDADOS EN LOCALSTORAGE
          ===================================================================== */
+      const STORAGE_PROFILES_KEY = "cerquin_profiles_v3";
+      const STORAGE_SETTINGS_KEY = "cerquin_settings_v3";
+
       const settings = {
+        tvLargeText: false,
         musicEnabled: true,
         musicVolume: 50,
         sfxEnabled: true,
         showHints: true
       };
 
+      let profileStore = {
+        activeId: "default_1",
+        profiles: [
+          {
+            id: "default_1",
+            name: "Guerrero Lenca",
+            totem: "🐆",
+            goldenCacao: 40,
+            unlockedScenario: 0,
+            stars: [0, 0, 0, 0, 0, 0, 0],
+            bestEndlessWave: 0,
+            upgrades: {
+              cacaoHarvest: 0,
+              oakShields: 0,
+              hawkFeathers: 0,
+              penonWall: 0
+            }
+          }
+        ]
+      };
+
+      function getActiveProfile() {
+        return profileStore.profiles.find(p => p.id === profileStore.activeId) || profileStore.profiles[0];
+      }
+
+      function saveProfiles() {
+        try {
+          localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profileStore));
+        } catch (_) {}
+      }
+
+      function loadAllStorage() {
+        try {
+          const rawS = localStorage.getItem(STORAGE_SETTINGS_KEY);
+          if (rawS) Object.assign(settings, JSON.parse(rawS));
+        } catch (_) {}
+        try {
+          const rawP = localStorage.getItem(STORAGE_PROFILES_KEY);
+          if (rawP) {
+            const parsed = JSON.parse(rawP);
+            if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+              profileStore = parsed;
+            }
+          }
+        } catch (_) {}
+        applySettingsToUI();
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+        } catch (_) {}
+      }
+
+      /* =====================================================================
+         ESTADO DEL JUEGO Y DE LA INTERFAZ
+         ===================================================================== */
       const state = {
         screen: "start",
         selectedScenarioIdx: 0,
+        difficulty: "normal", // "easy" | "normal" | "hard"
         cols: 14,
         rows: 8,
-        waypoints: [],
-        grid: [],
+        paths: [],
+        tunnels: [],
+        grid: [], // 0 = hierba libre, 1 = camino, 2 = Peñón, 3 = entrada túnel, 4 = salida túnel
         decorations: [],
 
         lives: 12,
-        cacao: 130,
+        maxLives: 12,
+        cacao: 120,
         waves: [],
         waveIndex: 0,
         waveActive: false,
+        waveCountdown: 0, // Cuenta regresiva automática de 3 segundos
+        paused: false,
         gameSpeed: 1,
         gameOver: false,
 
         cursor: { c: 4, r: 3 },
-        navZone: "grid",
+        navZone: "grid", // "grid" | "hud" | "dock"
         hudFocusIdx: 0,
         dockFocusIdx: 0,
-        startFocusIdx: 0,
-        settingsFocusIndex: 0,
+        modalFocusIdx: 0,
         codexTab: "defenders",
 
         armedUnitType: null,
         selectedTower: null,
         movingTower: null,
         captainCounter: 0,
+        recentPlacedRing: null, // { c, r, range, timer }
 
         towers: [],
         enemies: [],
@@ -65,23 +133,32 @@
         spawnTimer: 0,
 
         lastTimestamp: 0,
-        pulseTime: 0
+        pulseTime: 0,
+
+        // Creación de perfil con teclado en pantalla
+        newProfileName: "Lempira Jr",
+        newProfileTotem: "🐆"
       };
 
       /* =====================================================================
-         6. REFERENCIAS DOM
+         REFERENCIAS DOM
          ===================================================================== */
       const appRoot = document.getElementById("app");
       const startScreen = document.getElementById("start-screen");
       const gameScreen = document.getElementById("game-screen");
       const btnStartGame = document.getElementById("btn-start-game");
+      const btnStartLabel = document.getElementById("btn-start-label");
       const scenarioGrid = document.getElementById("scenario-grid");
-      const scenarioCards = Array.from(scenarioGrid.querySelectorAll(".scenario-card"));
+      const campaignProgressLabel = document.getElementById("campaign-progress-label");
 
+      const activeProfileTotem = document.getElementById("active-profile-totem");
+      const activeProfileName = document.getElementById("active-profile-name");
+      const activeProfileGold = document.getElementById("active-profile-gold");
+      const btnOpenProfiles = document.getElementById("btn-open-profiles");
+      const btnOpenVillage = document.getElementById("btn-open-village");
       const btnOpenCatalogStart = document.getElementById("btn-open-catalog-start");
       const btnOpenSettingsStart = document.getElementById("btn-open-settings-start");
-      const btnOpenInstallStart = document.getElementById("btn-open-install-start");
-      const btnDownloadZipStart = document.getElementById("btn-download-zip-start");
+      const diffButtons = Array.from(document.querySelectorAll(".diff-btn"));
 
       const hudScenarioName = document.getElementById("hud-scenario-name");
       const hudLives = document.getElementById("hud-lives");
@@ -91,24 +168,21 @@
       const pillLives = document.getElementById("pill-lives");
       const pillCacao = document.getElementById("pill-cacao");
 
-      const btnWaveAction = document.getElementById("btn-wave-action");
-      const waveBtnIcon = document.getElementById("wave-btn-icon");
-      const waveBtnText = document.getElementById("wave-btn-text");
+      const btnPauseToggle = document.getElementById("btn-pause-toggle");
+      const btnSpeedToggle = document.getElementById("btn-speed-toggle");
       const btnOpenCatalogGame = document.getElementById("btn-open-catalog-game");
       const btnOpenSettingsGame = document.getElementById("btn-open-settings-game");
       const btnBackMenu = document.getElementById("btn-back-menu");
-      const hudButtons = [btnWaveAction, btnOpenCatalogGame, btnOpenSettingsGame, btnBackMenu];
+      const hudButtons = [btnPauseToggle, btnSpeedToggle, btnOpenCatalogGame, btnOpenSettingsGame, btnBackMenu];
 
       const canvasWrapper = document.getElementById("canvas-wrapper");
       const canvas = document.getElementById("game-canvas");
       const ctx = canvas.getContext("2d");
       const toastBanner = document.getElementById("toast-banner");
 
-      const storyAlert = document.getElementById("story-alert");
-      const storyAvatar = document.getElementById("story-avatar");
-      const storySpeaker = document.getElementById("story-speaker");
-      const storyMessage = document.getElementById("story-message");
-      const btnCloseStory = document.getElementById("btn-close-story");
+      const waveCountdownBanner = document.getElementById("wave-countdown-banner");
+      const countdownTitle = document.getElementById("countdown-title");
+      const countdownNumber = document.getElementById("countdown-number");
 
       const cellActionMenu = document.getElementById("cell-action-menu");
       const cellMenuTitle = document.getElementById("cell-menu-title");
@@ -129,6 +203,25 @@
       const btnCloseUpgrade = document.getElementById("btn-close-upgrade");
       const manageButtons = [btnUpgradeTower, btnMoveTower, btnRemoveTower, btnCloseUpgrade];
 
+      // Modales
+      const storyModal = document.getElementById("story-modal");
+      const storyAvatarLg = document.getElementById("story-avatar-lg");
+      const storySpeakerLg = document.getElementById("story-speaker-lg");
+      const storyMessageLg = document.getElementById("story-message-lg");
+      const btnStoryOk = document.getElementById("btn-story-ok");
+
+      const profilesModal = document.getElementById("profiles-modal");
+      const profileList = document.getElementById("profile-list");
+      const newProfileNamePreview = document.getElementById("new-profile-name-preview");
+      const totemButtons = Array.from(document.querySelectorAll(".totem-btn"));
+      const oskKeys = document.getElementById("osk-keys");
+      const btnCloseProfiles = document.getElementById("btn-close-profiles");
+
+      const villageModal = document.getElementById("village-modal");
+      const villageGoldDisplay = document.getElementById("village-gold-display");
+      const villageGrid = document.getElementById("village-grid");
+      const btnCloseVillage = document.getElementById("btn-close-village");
+
       const catalogModal = document.getElementById("catalog-modal");
       const tabDefenders = document.getElementById("tab-defenders");
       const tabEnemies = document.getElementById("tab-enemies");
@@ -136,7 +229,7 @@
       const btnCloseCatalog = document.getElementById("btn-close-catalog");
 
       const settingsModal = document.getElementById("settings-modal");
-      const settingRows = Array.from(settingsModal.querySelectorAll(".setting-row"));
+      const toggleTvTextBtn = document.getElementById("toggle-tv-text");
       const toggleMusicBtn = document.getElementById("toggle-music");
       const volDownBtn = document.getElementById("vol-down");
       const volUpBtn = document.getElementById("vol-up");
@@ -146,10 +239,10 @@
       const btnDownloadZipSettings = document.getElementById("btn-download-zip-settings");
       const btnOpenInstallSettings = document.getElementById("btn-open-install-settings");
       const btnCloseSettings = document.getElementById("btn-close-settings");
+      const btnCloseSettingsX = document.getElementById("btn-close-settings-x");
 
       const installModal = document.getElementById("install-modal");
       const installIconCanvas = document.getElementById("install-icon-canvas");
-      const installManualSteps = document.getElementById("install-manual-steps");
       const btnTriggerPwaInstall = document.getElementById("btn-trigger-pwa-install");
       const btnDismissInstall = document.getElementById("btn-dismiss-install");
       const btnNeverInstall = document.getElementById("btn-never-install");
@@ -158,21 +251,33 @@
       const endModal = document.getElementById("end-modal");
       const modalBadge = document.getElementById("modal-badge");
       const modalTitle = document.getElementById("modal-title");
+      const modalStars = document.getElementById("modal-stars");
       const modalBody = document.getElementById("modal-body");
       const btnModalNext = document.getElementById("btn-modal-next");
       const btnModalRetry = document.getElementById("btn-modal-retry");
       const btnModalHome = document.getElementById("btn-modal-home");
 
-      window.CerquinApp.isFastSpeed = () => state.screen === "game" && state.gameSpeed === 2;
+      window.CerquinApp.isFastSpeed = () => state.screen === "game" && state.gameSpeed === 2 && !state.paused;
 
       let cellSize = 54;
       let toastTimeout = null;
-      let storyTimeout = null;
       let deferredInstallPrompt = null;
-      let cellMenuFocusIdx = 0;
 
       /* =====================================================================
-         7. INSTALACIÓN COMO APLICACIÓN EN CELULAR (PWA MANIFEST + MODAL)
+         PROTECCIÓN CONTRA SALIDA ACCIDENTAL EN NAVEGADOR DE TV (ESC / ATRÁS)
+         ===================================================================== */
+      function setupTVBackProtection() {
+        try {
+          window.history.pushState({ cerquinGuard: true }, "");
+          window.addEventListener("popstate", () => {
+            window.history.pushState({ cerquinGuard: true }, "");
+            dispatchNavAction("back");
+          });
+        } catch (_) {}
+      }
+
+      /* =====================================================================
+         INSTALACIÓN PWA (SOLO AUTOMÁTICA EN CELULARES, NUNCA EN TV)
          ===================================================================== */
       function renderIconDataURL(size) {
         const c = document.createElement("canvas");
@@ -184,20 +289,19 @@
 
       function isRunningStandalone() {
         try {
-          return (
-            window.matchMedia("(display-mode: standalone)").matches ||
-            window.navigator.standalone === true
-          );
+          return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
         } catch (_) {
           return false;
         }
       }
 
-      function isMobileDevice() {
-        return (
-          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-          (navigator.maxTouchPoints > 1 && window.innerWidth < 1024)
-        );
+      function isSmartTVBrowser() {
+        return /Tizen|Web0S|SMART-TV|SmartTV|GoogleTV|Android TV|BRAVIA|AFT/i.test(navigator.userAgent);
+      }
+
+      function isMobileTouchPhone() {
+        if (isSmartTVBrowser()) return false;
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
       }
 
       function openInstallModal() {
@@ -206,50 +310,40 @@
         if (installIconCanvas) {
           drawAppEmblem(installIconCanvas.getContext("2d"), installIconCanvas.width);
         }
-        if (deferredInstallPrompt) {
-          btnTriggerPwaInstall.classList.remove("hidden");
-        } else {
-          btnTriggerPwaInstall.classList.add("hidden");
-        }
-        installManualSteps.classList.remove("hidden");
+        btnTriggerPwaInstall.classList.toggle("hidden", !deferredInstallPrompt);
         installModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
+        refreshModalFocus();
       }
 
       function closeInstallModal() {
         audio.playSFX("cursor");
         installModal.classList.add("hidden");
+        refreshModalFocus();
       }
 
       function setupPWA() {
         try {
           const icon192 = renderIconDataURL(192);
           const icon512 = renderIconDataURL(512);
-
           const appleLink = document.getElementById("apple-touch-icon-link");
           if (appleLink) appleLink.href = icon192;
 
           const manifestObj = {
             name: "Guardianes de Cerquín: La Historia de Lempira",
             short_name: "Guardianes Cerquín",
-            description: "Videojuego educativo histórico sobre Lempira y la resistencia lenca en Honduras.",
             start_url: "./",
             display: "standalone",
-            orientation: "any",
-            background_color: "#1b2a1d",
-            theme_color: "#273a29",
+            background_color: "#18261a",
+            theme_color: "#233625",
             icons: [
               { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
               { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
             ]
           };
-
-          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-          const manifestLink = document.getElementById("pwa-manifest-link");
-          if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
-
-          if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-            navigator.serviceWorker.register("sw.js").catch(() => {});
-          }
+          const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+          const link = document.getElementById("pwa-manifest-link");
+          if (link) link.href = URL.createObjectURL(blob);
         } catch (_) {}
 
         window.addEventListener("beforeinstallprompt", (e) => {
@@ -258,50 +352,37 @@
           btnTriggerPwaInstall.classList.remove("hidden");
           let hideInstall = false;
           try { hideInstall = localStorage.getItem("cerquin_hide_install") === "1"; } catch (_) {}
-          if (!isRunningStandalone() && !hideInstall) {
+          if (isMobileTouchPhone() && !isRunningStandalone() && !hideInstall) {
             openInstallModal();
           }
         });
 
-        window.addEventListener("appinstalled", () => {
-          deferredInstallPrompt = null;
-          closeInstallModal();
-          showToast("¡Aplicación instalada en tu dispositivo!");
-        });
-
         let hideInstall = false;
         try { hideInstall = localStorage.getItem("cerquin_hide_install") === "1"; } catch (_) {}
-        if (isMobileDevice() && !isRunningStandalone() && !hideInstall) {
+        if (isMobileTouchPhone() && !isRunningStandalone() && !hideInstall) {
           setTimeout(() => {
-            if (state.screen === "start" && installModal.classList.contains("hidden")) {
-              openInstallModal();
-            }
+            if (state.screen === "start" && !getActiveModal()) openInstallModal();
           }, 900);
         }
       }
 
       /* =====================================================================
-         8. EXPORTADOR DE CARPETA COMPLETA .ZIP (HTML, CSS, JS E IMÁGENES PNG)
+         EXPORTADOR DE CARPETA SEPARADA (.ZIP) DENTRO DE AJUSTES
          ===================================================================== */
       function buildCrc32Table() {
         const table = new Uint32Array(256);
         for (let i = 0; i < 256; i++) {
           let c = i;
-          for (let k = 0; k < 8; k++) {
-            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-          }
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
           table[i] = c >>> 0;
         }
         return table;
       }
-
       const CRC32_TABLE = buildCrc32Table();
 
       function computeCrc32(bytes) {
         let crc = 0xFFFFFFFF;
-        for (let i = 0; i < bytes.length; i++) {
-          crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
-        }
+        for (let i = 0; i < bytes.length; i++) crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
         return (crc ^ 0xFFFFFFFF) >>> 0;
       }
 
@@ -316,66 +397,49 @@
           const dataBytes = f.data instanceof Uint8Array ? f.data : encoder.encode(String(f.data));
           const crc = computeCrc32(dataBytes);
 
-          const localHeader = new Uint8Array(30 + nameBytes.length);
-          const lv = new DataView(localHeader.buffer);
+          const lh = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(lh.buffer);
           lv.setUint32(0, 0x04034b50, true);
           lv.setUint16(4, 20, true);
           lv.setUint16(6, 0x0800, true);
-          lv.setUint16(8, 0, true);
-          lv.setUint16(10, 0, true);
-          lv.setUint16(12, 0x0021, true);
           lv.setUint32(14, crc, true);
           lv.setUint32(18, dataBytes.length, true);
           lv.setUint32(22, dataBytes.length, true);
           lv.setUint16(26, nameBytes.length, true);
-          lv.setUint16(28, 0, true);
-          localHeader.set(nameBytes, 30);
+          lh.set(nameBytes, 30);
+          localChunks.push(lh, dataBytes);
 
-          localChunks.push(localHeader, dataBytes);
-
-          const centralHeader = new Uint8Array(46 + nameBytes.length);
-          const cv = new DataView(centralHeader.buffer);
+          const ch = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(ch.buffer);
           cv.setUint32(0, 0x02014b50, true);
           cv.setUint16(4, 20, true);
           cv.setUint16(6, 20, true);
           cv.setUint16(8, 0x0800, true);
-          cv.setUint16(10, 0, true);
-          cv.setUint16(12, 0, true);
-          cv.setUint16(14, 0x0021, true);
           cv.setUint32(16, crc, true);
           cv.setUint32(20, dataBytes.length, true);
           cv.setUint32(24, dataBytes.length, true);
           cv.setUint16(28, nameBytes.length, true);
-          cv.setUint16(30, 0, true);
-          cv.setUint16(32, 0, true);
-          cv.setUint16(34, 0, true);
-          cv.setUint16(36, 0, true);
-          cv.setUint32(38, 0, true);
           cv.setUint32(42, offset, true);
-          centralHeader.set(nameBytes, 46);
+          ch.set(nameBytes, 46);
+          centralChunks.push(ch);
 
-          centralChunks.push(centralHeader);
-          offset += localHeader.length + dataBytes.length;
+          offset += lh.length + dataBytes.length;
         }
 
         const centralSize = centralChunks.reduce((acc, c) => acc + c.length, 0);
         const eocd = new Uint8Array(22);
         const ev = new DataView(eocd.buffer);
         ev.setUint32(0, 0x06054b50, true);
-        ev.setUint16(4, 0, true);
-        ev.setUint16(6, 0, true);
         ev.setUint16(8, files.length, true);
         ev.setUint16(10, files.length, true);
         ev.setUint32(12, centralSize, true);
         ev.setUint32(16, offset, true);
-        ev.setUint16(20, 0, true);
 
         return new Blob([...localChunks, ...centralChunks, eocd], { type: "application/zip" });
       }
 
       function dataURLToUint8Array(dataURL) {
-        const base64 = dataURL.split(",")[1];
-        const bin = atob(base64);
+        const bin = atob(dataURL.split(",")[1]);
         const arr = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
         return arr;
@@ -385,28 +449,21 @@
         const c = document.createElement("canvas");
         c.width = size;
         c.height = size;
-        const cctx = c.getContext("2d");
-        drawCartoonSprite(cctx, kind, size * 0.5, size * 0.56, size * 0.86, { rank });
+        drawCartoonSprite(c.getContext("2d"), kind, size * 0.5, size * 0.56, size * 0.86, { rank });
         return dataURLToUint8Array(c.toDataURL("image/png"));
       }
 
       function exportSeparatedProjectZip() {
         audio.ensureContext();
         audio.playSFX("build");
-        showToast("Preparando carpeta ZIP con HTML, CSS, JS e imágenes PNG...");
+        showToast("Generando carpeta ZIP separada...");
 
         const cssText = (document.getElementById("main-styles")?.textContent || "").trim();
         const fullScript = document.getElementById("main-script")?.textContent || "";
-
         const mAudio = fullScript.indexOf("/* === MODULE:AUDIO === */");
         const mData = fullScript.indexOf("/* === MODULE:DATA === */");
         const mSprites = fullScript.indexOf("/* === MODULE:SPRITES === */");
         const mGame = fullScript.indexOf("/* === MODULE:GAME === */");
-
-        const audioJs = fullScript.slice(mAudio, mData).trim();
-        const dataJs = fullScript.slice(mData, mSprites).trim();
-        const spritesJs = fullScript.slice(mSprites, mGame).trim();
-        const gameJs = fullScript.slice(mGame).trim();
 
         const docClone = document.documentElement.cloneNode(true);
         const styleEl = docClone.querySelector("#main-styles");
@@ -416,11 +473,6 @@
           linkCss.href = "css/styles.css";
           styleEl.replaceWith(linkCss);
         }
-        const manifestEl = docClone.querySelector("#pwa-manifest-link");
-        if (manifestEl) manifestEl.setAttribute("href", "manifest.json");
-        const appleEl = docClone.querySelector("#apple-touch-icon-link");
-        if (appleEl) appleEl.setAttribute("href", "assets/icon-192.png");
-
         const scriptEl = docClone.querySelector("#main-script");
         if (scriptEl) {
           const frag = document.createDocumentFragment();
@@ -433,81 +485,14 @@
           scriptEl.replaceWith(frag);
         }
 
-        const separatedHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
-
-        const manifestJson = JSON.stringify(
-          {
-            name: "Guardianes de Cerquín: La Historia de Lempira",
-            short_name: "Guardianes Cerquín",
-            description: "Videojuego educativo sobre Lempira y la resistencia lenca en Honduras.",
-            start_url: "./index.html",
-            display: "standalone",
-            orientation: "any",
-            background_color: "#1b2a1d",
-            theme_color: "#273a29",
-            icons: [
-              { src: "assets/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-              { src: "assets/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
-            ]
-          },
-          null,
-          2
-        );
-
-        const swJs = `const CACHE_NAME = "guardianes-cerquin-v1";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./css/styles.css",
-  "./js/audio.js",
-  "./js/data.js",
-  "./js/sprites.js",
-  "./js/game.js",
-  "./manifest.json",
-  "./assets/icon-192.png",
-  "./assets/icon-512.png"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
-});
-
-self.addEventListener("fetch", (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
-});
-`;
-
-        const readmeMd = `# Guardianes de Cerquín: La Historia de Lempira
-
-## Estructura de la Carpeta
-- \`index.html\`: Página principal del juego.
-- \`css/styles.css\`: Estilos responsivos para celular, PC y Smart TV.
-- \`js/audio.js\`: Motor de música pentatónica y efectos de sonido (Web Audio API).
-- \`js/data.js\`: Escenarios históricos (Cerquín, Congolón, Coyocutena y Piedra Parada), rangos y tropas.
-- \`js/sprites.js\`: Dibujante vectorial de personajes.
-- \`js/game.js\`: Motor táctico, control por flechas/Bluetooth y soporte PWA.
-- \`manifest.json\` y \`sw.js\`: Configuración para instalar como aplicación móvil (PWA).
-- \`assets/\`: Íconos de la aplicación e imágenes PNG de cada personaje y tropa.
-
-## Publicar en GitHub Pages
-1. Sube todos estos archivos directamente a la **raíz** de tu repositorio público en GitHub.
-2. Entra en **Settings > Pages**.
-3. En **Source**, elige **Deploy from a branch**, selecciona la rama \`main\` y la carpeta \`/ (root)\`, y haz clic en **Save**.
-`;
-
         const zipEntries = [
-          { path: "index.html", data: separatedHtml },
+          { path: "index.html", data: "<!DOCTYPE html>\n" + docClone.outerHTML },
           { path: "css/styles.css", data: cssText },
-          { path: "js/audio.js", data: audioJs },
-          { path: "js/data.js", data: dataJs },
-          { path: "js/sprites.js", data: spritesJs },
-          { path: "js/game.js", data: gameJs },
-          { path: "manifest.json", data: manifestJson },
-          { path: "sw.js", data: swJs },
+          { path: "js/audio.js", data: fullScript.slice(mAudio, mData).trim() },
+          { path: "js/data.js", data: fullScript.slice(mData, mSprites).trim() },
+          { path: "js/sprites.js", data: fullScript.slice(mSprites, mGame).trim() },
+          { path: "js/game.js", data: fullScript.slice(mGame).trim() },
           { path: ".nojekyll", data: "" },
-          { path: "README.md", data: readmeMd },
           { path: "assets/icon-192.png", data: dataURLToUint8Array(renderIconDataURL(192)) },
           { path: "assets/icon-512.png", data: dataURLToUint8Array(renderIconDataURL(512)) },
           { path: "assets/sprites/guerrero-lenca.png", data: renderSpritePngBytes("warrior", 1) },
@@ -515,8 +500,6 @@ self.addEventListener("fetch", (event) => {
           { path: "assets/sprites/capitan-aliado.png", data: renderSpritePngBytes("warrior", 3) },
           { path: "assets/sprites/lempira.png", data: renderSpritePngBytes("lempira", 1) },
           { path: "assets/sprites/atalaya-vigia.png", data: renderSpritePngBytes("tower", 1) },
-          { path: "assets/sprites/doncella-sierra.png", data: renderSpritePngBytes("maiden", 1) },
-          { path: "assets/sprites/sabia-montana.png", data: renderSpritePngBytes("wise", 1) },
           { path: "assets/sprites/tropa-pie.png", data: renderSpritePngBytes("footman", 1) },
           { path: "assets/sprites/soldado-caballo.png", data: renderSpritePngBytes("cavalry", 1) },
           { path: "assets/sprites/arcabucero.png", data: renderSpritePngBytes("arquebusier", 1) },
@@ -533,36 +516,279 @@ self.addEventListener("fetch", (event) => {
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        showToast("¡Carpeta ZIP descargada con todos los archivos e imágenes!");
-      }
-
-      function renderStaticMiniIcons() {
-        const cW = document.getElementById("icon-warrior");
-        if (cW) drawCartoonSprite(cW.getContext("2d"), "warrior", 32, 36, 56, { rank: 1 });
-        const cL = document.getElementById("icon-lempira");
-        if (cL) drawCartoonSprite(cL.getContext("2d"), "lempira", 32, 36, 56, { rank: 1 });
-        const cT = document.getElementById("icon-tower");
-        if (cT) drawCartoonSprite(cT.getContext("2d"), "tower", 32, 36, 56, { rank: 1 });
+        showToast("¡Carpeta ZIP descargada con éxito!");
       }
 
       /* =====================================================================
-         9. PERSISTENCIA Y CONFIGURACIÓN
+         UI DE INICIO, PERFILES, ESCENARIOS Y ALDEA LENCA
          ===================================================================== */
-      function loadSavedData() {
-        try {
-          const raw = localStorage.getItem("cerquin_settings_v2");
-          if (raw) Object.assign(settings, JSON.parse(raw));
-        } catch (_) {}
-        applySettingsToEngineAndUI();
+      function renderStartScreenUI() {
+        const prof = getActiveProfile();
+        activeProfileTotem.textContent = prof.totem;
+        activeProfileName.textContent = prof.name;
+        activeProfileGold.textContent = prof.goldenCacao;
+
+        diffButtons.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.diff === state.difficulty);
+        });
+
+        // Asegurar que el escenario seleccionado esté desbloqueado
+        if (state.selectedScenarioIdx > prof.unlockedScenario) {
+          state.selectedScenarioIdx = prof.unlockedScenario;
+        }
+
+        const unlockedCount = Math.min(SCENARIOS.length, prof.unlockedScenario + 1);
+        campaignProgressLabel.textContent = `Escenarios desbloqueados: ${unlockedCount}/${SCENARIOS.length}`;
+
+        scenarioGrid.innerHTML = "";
+        SCENARIOS.forEach((sc, idx) => {
+          const isUnlocked = idx <= prof.unlockedScenario;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.nav = "start";
+          btn.dataset.scenario = String(idx);
+          btn.className = "scenario-card" +
+            (idx === state.selectedScenarioIdx ? " selected" : "") +
+            (!isUnlocked ? " locked" : "");
+
+          const starsCount = prof.stars[idx] || 0;
+          const starsHtml = sc.isEndless
+            ? (prof.bestEndlessWave > 0 ? `Récord: Oleada ${prof.bestEndlessWave}` : "Sin fin")
+            : "⭐".repeat(starsCount) + "☆".repeat(3 - starsCount);
+
+          const tagHtml = !isUnlocked
+            ? `<span class="scenario-tag locked-tag">🔒 Bloqueado</span>`
+            : sc.isEndless
+              ? `<span class="scenario-tag endless">∞ Infinito</span>`
+              : `<span class="scenario-tag">${sc.wavesCount} Oleadas</span>`;
+
+          btn.innerHTML = `
+            <div>
+              <strong>${sc.title}</strong>
+              <span>${sc.subtitle}</span>
+            </div>
+            <div class="scenario-footer-row">
+              ${tagHtml}
+              <span class="stars-display">${starsHtml}</span>
+            </div>
+          `;
+
+          btn.addEventListener("click", () => {
+            audio.ensureContext();
+            if (!isUnlocked) {
+              audio.playSFX("damage");
+              showToast("Completa el escenario anterior para desbloquear este");
+              return;
+            }
+            audio.playSFX("cursor");
+            state.selectedScenarioIdx = idx;
+            renderStartScreenUI();
+          });
+
+          scenarioGrid.appendChild(btn);
+        });
+
+        const selectedSc = SCENARIOS[state.selectedScenarioIdx];
+        btnStartLabel.textContent = `Jugar: ${selectedSc.shortName}`;
+        refreshModalFocus();
       }
 
-      function saveSettings() {
-        try {
-          localStorage.setItem("cerquin_settings_v2", JSON.stringify(settings));
-        } catch (_) {}
+      /* ---------- Gestión de Perfiles y Teclado en Pantalla ---------- */
+      function buildOnScreenKeyboard() {
+        const chars = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+        oskKeys.innerHTML = "";
+
+        chars.forEach((ch) => {
+          const k = document.createElement("button");
+          k.type = "button";
+          k.className = "osk-key";
+          k.dataset.nav = "profiles";
+          k.textContent = ch;
+          k.addEventListener("click", () => {
+            audio.playSFX("cursor");
+            if (state.newProfileName.length < 14) {
+              state.newProfileName += state.newProfileName.length === 0 ? ch : ch.toLowerCase();
+              newProfileNamePreview.textContent = state.newProfileName || "_";
+            }
+          });
+          oskKeys.appendChild(k);
+        });
+
+        const spaceKey = document.createElement("button");
+        spaceKey.type = "button";
+        spaceKey.className = "osk-key wide";
+        spaceKey.dataset.nav = "profiles";
+        spaceKey.textContent = "Espacio";
+        spaceKey.addEventListener("click", () => {
+          audio.playSFX("cursor");
+          if (state.newProfileName.length > 0 && state.newProfileName.length < 13) {
+            state.newProfileName += " ";
+            newProfileNamePreview.textContent = state.newProfileName;
+          }
+        });
+        oskKeys.appendChild(spaceKey);
+
+        const delKey = document.createElement("button");
+        delKey.type = "button";
+        delKey.className = "osk-key wide";
+        delKey.dataset.nav = "profiles";
+        delKey.textContent = "⌫ Borrar";
+        delKey.addEventListener("click", () => {
+          audio.playSFX("cursor");
+          state.newProfileName = state.newProfileName.slice(0, -1);
+          newProfileNamePreview.textContent = state.newProfileName || "_";
+        });
+        oskKeys.appendChild(delKey);
+
+        const createKey = document.createElement("button");
+        createKey.type = "button";
+        createKey.className = "osk-key confirm-key";
+        createKey.dataset.nav = "profiles";
+        createKey.textContent = "✓ Crear Perfil";
+        createKey.addEventListener("click", () => {
+          const cleanName = state.newProfileName.trim() || "Guerrero";
+          const newId = "prof_" + Date.now();
+          profileStore.profiles.push({
+            id: newId,
+            name: cleanName,
+            totem: state.newProfileTotem,
+            goldenCacao: 40,
+            unlockedScenario: 0,
+            stars: [0, 0, 0, 0, 0, 0, 0],
+            bestEndlessWave: 0,
+            upgrades: { cacaoHarvest: 0, oakShields: 0, hawkFeathers: 0, penonWall: 0 }
+          });
+          profileStore.activeId = newId;
+          saveProfiles();
+          audio.playSFX("victory");
+          state.newProfileName = "";
+          newProfileNamePreview.textContent = "_";
+          renderProfilesList();
+          renderStartScreenUI();
+        });
+        oskKeys.appendChild(createKey);
       }
 
-      function applySettingsToEngineAndUI() {
+      function renderProfilesList() {
+        profileList.innerHTML = "";
+        profileStore.profiles.forEach((p) => {
+          const isCurrent = p.id === profileStore.activeId;
+          const card = document.createElement("div");
+          card.className = "profile-card-item" + (isCurrent ? " active-prof" : "");
+          card.innerHTML = `
+            <div>
+              <strong style="font-size:0.95rem;">${p.totem} ${p.name}</strong>
+              <div style="font-size:0.78rem; color:var(--ink-muted); font-weight:700;">
+                ✨ ${p.goldenCacao} Cacao Dorado • Misión ${Math.min(7, p.unlockedScenario + 1)}
+              </div>
+            </div>
+          `;
+
+          const btnUse = document.createElement("button");
+          btnUse.type = "button";
+          btnUse.className = "btn-toggle" + (isCurrent ? "" : " off");
+          btnUse.dataset.nav = "profiles";
+          btnUse.style.minWidth = "84px";
+          btnUse.textContent = isCurrent ? "✓ Activo" : "Elegir";
+          btnUse.addEventListener("click", () => {
+            audio.playSFX("build");
+            profileStore.activeId = p.id;
+            saveProfiles();
+            renderProfilesList();
+            renderStartScreenUI();
+          });
+          card.appendChild(btnUse);
+          profileList.appendChild(card);
+        });
+      }
+
+      function openProfilesModal() {
+        audio.ensureContext();
+        audio.playSFX("cursor");
+        renderProfilesList();
+        profilesModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
+        refreshModalFocus();
+      }
+
+      function closeProfilesModal() {
+        audio.playSFX("cursor");
+        profilesModal.classList.add("hidden");
+        refreshModalFocus();
+      }
+
+      /* ---------- Aldea Lenca (Mejoras Permanentes del Perfil) ---------- */
+      function renderVillageModal() {
+        const prof = getActiveProfile();
+        villageGoldDisplay.textContent = prof.goldenCacao;
+        villageGrid.innerHTML = "";
+
+        VILLAGE_UPGRADES.forEach((upg) => {
+          const curLvl = prof.upgrades[upg.id] || 0;
+          const isMax = curLvl >= upg.maxLevel;
+          const nextCost = isMax ? null : upg.costs[curLvl];
+
+          const card = document.createElement("div");
+          card.className = "village-card";
+          card.innerHTML = `
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:0.96rem;">${upg.name}</strong>
+                <span class="scenario-tag">Nivel ${curLvl}/${upg.maxLevel}</span>
+              </div>
+              <p style="font-size:0.82rem; color:var(--ink-muted); font-weight:600; margin-top:4px;">${upg.desc}</p>
+            </div>
+          `;
+
+          const btnBuy = document.createElement("button");
+          btnBuy.type = "button";
+          btnBuy.className = "btn-toggle" + (isMax || prof.goldenCacao < nextCost ? " off" : "");
+          btnBuy.dataset.nav = "village";
+          btnBuy.style.width = "100%";
+          btnBuy.textContent = isMax ? "★ Nivel Máximo" : `Mejorar (${nextCost} ✨)`;
+          btnBuy.addEventListener("click", () => {
+            if (isMax) return;
+            if (prof.goldenCacao < nextCost) {
+              audio.playSFX("damage");
+              showToast("Necesitas más Cacao Dorado (gana misiones para obtenerlo)");
+              return;
+            }
+            prof.goldenCacao -= nextCost;
+            prof.upgrades[upg.id] = curLvl + 1;
+            saveProfiles();
+            audio.playSFX("upgrade");
+            renderVillageModal();
+            renderStartScreenUI();
+          });
+
+          card.appendChild(btnBuy);
+          villageGrid.appendChild(card);
+        });
+      }
+
+      function openVillageModal() {
+        audio.ensureContext();
+        audio.playSFX("cursor");
+        renderVillageModal();
+        villageModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
+        refreshModalFocus();
+      }
+
+      function closeVillageModal() {
+        audio.playSFX("cursor");
+        villageModal.classList.add("hidden");
+        refreshModalFocus();
+      }
+
+      /* =====================================================================
+         CONFIGURACIÓN Y CATÁLOGO
+         ===================================================================== */
+      function applySettingsToUI() {
+        document.body.classList.toggle("tv-large", settings.tvLargeText);
+        toggleTvTextBtn.textContent = settings.tvLargeText ? "Grande (TV)" : "Normal";
+        toggleTvTextBtn.classList.toggle("off", !settings.tvLargeText);
+
         audio.musicEnabled = settings.musicEnabled;
         audio.musicVolume = settings.musicVolume / 100;
         audio.sfxEnabled = settings.sfxEnabled;
@@ -570,7 +796,6 @@ self.addEventListener("fetch", (event) => {
 
         toggleMusicBtn.textContent = settings.musicEnabled ? "Activada" : "Apagada";
         toggleMusicBtn.classList.toggle("off", !settings.musicEnabled);
-
         volDisplay.textContent = `${settings.musicVolume}%`;
 
         toggleSfxBtn.textContent = settings.sfxEnabled ? "Activados" : "Apagados";
@@ -579,58 +804,24 @@ self.addEventListener("fetch", (event) => {
         toggleHintsBtn.textContent = settings.showHints ? "Visibles" : "Ocultos";
         toggleHintsBtn.classList.toggle("off", !settings.showHints);
         appRoot.classList.toggle("hide-hints", !settings.showHints);
+
+        if (state.screen === "game") resizeCanvas();
       }
 
       function openSettingsModal() {
         audio.ensureContext();
         audio.playSFX("cursor");
-        state.settingsFocusIndex = 0;
-        updateSettingsModalFocus();
         settingsModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
+        refreshModalFocus();
       }
 
       function closeSettingsModal() {
         audio.playSFX("cursor");
         settingsModal.classList.add("hidden");
-        if (state.screen === "start") updateStartScreenFocus();
+        refreshModalFocus();
       }
 
-      function adjustSettingByIndex(idx, dir) {
-        audio.ensureContext();
-        if (idx === 0) {
-          settings.musicEnabled = !settings.musicEnabled;
-          if (settings.musicEnabled) audio.startMusic();
-        } else if (idx === 1) {
-          const delta = dir !== 0 ? dir * 10 : 10;
-          settings.musicVolume = Math.max(0, Math.min(100, settings.musicVolume + delta));
-          if (settings.musicVolume > 0 && !settings.musicEnabled) {
-            settings.musicEnabled = true;
-            audio.startMusic();
-          }
-        } else if (idx === 2) {
-          settings.sfxEnabled = !settings.sfxEnabled;
-        } else if (idx === 3) {
-          settings.showHints = !settings.showHints;
-        } else if (idx === 4) {
-          exportSeparatedProjectZip();
-          return;
-        } else if (idx === 5) {
-          closeSettingsModal();
-          return;
-        }
-        applySettingsToEngineAndUI();
-        saveSettings();
-        audio.playSFX("cursor");
-      }
-
-      function updateSettingsModalFocus() {
-        settingRows.forEach((row, i) => row.classList.toggle("nav-focus", state.settingsFocusIndex === i));
-        btnCloseSettings.style.boxShadow = state.settingsFocusIndex === 5 ? "0 0 0 4px var(--focus-ring)" : "";
-      }
-
-      /* =====================================================================
-         10. CATÁLOGO DE PERSONAJES (CÓDICE DE LEMPIRA)
-         ===================================================================== */
       function renderCodexEntries() {
         codexGrid.innerHTML = "";
         const list = state.codexTab === "defenders" ? CODEX_DEFENDERS : CODEX_ENEMIES;
@@ -640,7 +831,6 @@ self.addEventListener("fetch", (event) => {
         for (const item of list) {
           const card = document.createElement("div");
           card.className = "codex-item";
-
           const c = document.createElement("canvas");
           c.className = "codex-canvas";
           c.width = 96;
@@ -649,12 +839,7 @@ self.addEventListener("fetch", (event) => {
 
           const info = document.createElement("div");
           info.className = "codex-info";
-          info.innerHTML = `
-            <strong>${item.name}</strong>
-            <span class="codex-cost">${item.cost}</span>
-            <p>${item.desc}</p>
-          `;
-
+          info.innerHTML = `<strong>${item.name}</strong><span class="codex-cost">${item.cost}</span><p>${item.desc}</p>`;
           card.appendChild(c);
           card.appendChild(info);
           codexGrid.appendChild(card);
@@ -666,56 +851,96 @@ self.addEventListener("fetch", (event) => {
         audio.playSFX("cursor");
         renderCodexEntries();
         catalogModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
+        refreshModalFocus();
       }
 
       function closeCatalogModal() {
         audio.playSFX("cursor");
         catalogModal.classList.add("hidden");
+        refreshModalFocus();
+      }
+
+      function showStoryModal(storyObj) {
+        if (!storyObj) return;
+        storySpeakerLg.textContent = storyObj.speaker;
+        storyMessageLg.textContent = storyObj.text;
+        drawCartoonSprite(storyAvatarLg.getContext("2d"), storyObj.avatar, 55, 64, 92, { rank: 1 });
+        storyModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
+        refreshModalFocus();
+      }
+
+      function closeStoryModal() {
+        audio.playSFX("cursor");
+        storyModal.classList.add("hidden");
+        refreshModalFocus();
       }
 
       /* =====================================================================
-         11. CONSTRUCCIÓN DE MAPA Y REINICIO DE ESCENARIO
+         CONSTRUCCIÓN DEL PAISAJE REALISTA (RUTAS, MÚLTIPLES ENTRADAS Y TÚNELES)
          ===================================================================== */
-      function selectScenario(idx) {
-        state.selectedScenarioIdx = idx;
-        scenarioCards.forEach((card, i) => card.classList.toggle("selected", i === idx));
-      }
-
-      function buildGridMap(scenario) {
+      function buildScenarioTerrain(scenario) {
         state.cols = scenario.cols;
         state.rows = scenario.rows;
-        state.waypoints = scenario.waypoints;
+        state.paths = scenario.paths;
+        state.tunnels = scenario.tunnels || [];
 
         const grid = Array.from({ length: state.rows }, () => Array(state.cols).fill(0));
-        for (let i = 0; i < state.waypoints.length - 1; i++) {
-          const a = state.waypoints[i];
-          const b = state.waypoints[i + 1];
-          const stepC = Math.sign(b.c - a.c);
-          const stepR = Math.sign(b.r - a.r);
-          let c = a.c;
-          let r = a.r;
-          while (true) {
-            grid[r][c] = 1;
-            if (c === b.c && r === b.r) break;
-            c += stepC;
-            r += stepR;
+
+        // Marcar todas las celdas de todos los senderos
+        for (const path of state.paths) {
+          for (let i = 0; i < path.length - 1; i++) {
+            const a = path[i];
+            const b = path[i + 1];
+            if (a.tunnelTo) continue; // El tramo subterráneo no ocupa superficie
+            const stepC = Math.sign(b.c - a.c);
+            const stepR = Math.sign(b.r - a.r);
+            let c = a.c;
+            let r = a.r;
+            while (true) {
+              grid[r][c] = 1;
+              if (c === b.c && r === b.r) break;
+              c += stepC;
+              r += stepR;
+            }
           }
+          // Casilla final de cada camino: Peñón de Cerquín
+          const last = path[path.length - 1];
+          grid[last.r][last.c] = 2;
         }
-        const last = state.waypoints[state.waypoints.length - 1];
-        grid[last.r][last.c] = 2;
+
+        // Marcar entradas (3) y salidas (4) de los túneles subterráneos
+        for (const tun of state.tunnels) {
+          grid[tun.entry.r][tun.entry.c] = 3;
+          grid[tun.exit.r][tun.exit.c] = 4;
+        }
+
         state.grid = grid;
 
+        // Vegetación realista (pinos ocotes, rocas de montaña y flores silvestres)
         state.decorations = [];
         for (let r = 0; r < state.rows; r++) {
           for (let c = 0; c < state.cols; c++) {
-            if (grid[r][c] === 0 && ((r * 7 + c * 13) % 4 === 0)) {
-              state.decorations.push({
-                c,
-                r,
-                kind: (r + c) % 2 === 0 ? "flower" : "tuft",
-                ox: ((c * 19) % 5) * 0.08 + 0.14,
-                oy: ((r * 23) % 5) * 0.08 + 0.14
-              });
+            if (grid[r][c] === 0) {
+              const hash = (r * 31 + c * 17 + scenario.id * 13) % 11;
+              if (hash === 0 || hash === 4) {
+                state.decorations.push({
+                  c,
+                  r,
+                  kind: hash === 0 ? "pine" : "rock",
+                  ox: 0.25 + ((c * 7) % 5) * 0.1,
+                  oy: 0.25 + ((r * 11) % 5) * 0.1
+                });
+              } else if (hash === 2 || hash === 7) {
+                state.decorations.push({
+                  c,
+                  r,
+                  kind: "flowers",
+                  ox: 0.2 + ((c * 13) % 6) * 0.1,
+                  oy: 0.2 + ((r * 19) % 6) * 0.1
+                });
+              }
             }
           }
         }
@@ -723,13 +948,21 @@ self.addEventListener("fetch", (event) => {
 
       function resetGame() {
         const scenario = SCENARIOS[state.selectedScenarioIdx];
-        buildGridMap(scenario);
+        const prof = getActiveProfile();
+        buildScenarioTerrain(scenario);
 
-        state.lives = scenario.startLives;
-        state.cacao = scenario.startCacao;
-        state.waves = buildWavesForScenario(state.selectedScenarioIdx);
+        const bonusCacao = (prof.upgrades.cacaoHarvest || 0) * 30;
+        const bonusLives = (prof.upgrades.penonWall || 0) * 2;
+        const diffMult = state.difficulty === "easy" ? 0.85 : state.difficulty === "hard" ? 1.42 : 1.15;
+
+        state.maxLives = scenario.startLives + bonusLives;
+        state.lives = state.maxLives;
+        state.cacao = scenario.startCacao + bonusCacao;
+        state.waves = buildWavesForScenario(scenario, diffMult);
         state.waveIndex = 0;
         state.waveActive = false;
+        state.waveCountdown = 3.2; // Cuenta regresiva automática inicial de 3 segundos
+        state.paused = false;
         state.gameSpeed = 1;
         state.gameOver = false;
 
@@ -742,6 +975,7 @@ self.addEventListener("fetch", (event) => {
         state.selectedTower = null;
         state.movingTower = null;
         state.captainCounter = 0;
+        state.recentPlacedRing = null;
 
         state.towers = [];
         state.enemies = [];
@@ -752,16 +986,15 @@ self.addEventListener("fetch", (event) => {
         state.spawnTimer = 0;
 
         closeCellMenu();
-        storyAlert.classList.add("hidden");
+        storyModal.classList.add("hidden");
         endModal.classList.add("hidden");
 
         hudScenarioName.textContent = scenario.shortName;
-        hudMaxWaves.textContent = state.waves.length;
+        hudMaxWaves.textContent = scenario.isEndless ? "∞" : state.waves.length;
 
         updateHUD();
         updateDockUI();
         resizeCanvas();
-        showToast(`${scenario.title} • Coloca tus defensores en la hierba verde`);
       }
 
       function startGame() {
@@ -783,23 +1016,16 @@ self.addEventListener("fetch", (event) => {
         endModal.classList.add("hidden");
         gameScreen.classList.add("hidden");
         startScreen.classList.remove("hidden");
-        state.startFocusIdx = 4;
-        updateStartScreenFocus();
+        renderStartScreenUI();
       }
 
-      /* =====================================================================
-         12. REDIMENSIONADO RESPONSIVO SIN SCROLL
-         ===================================================================== */
       function resizeCanvas() {
         if (state.screen !== "game") return;
         const rect = canvasWrapper.getBoundingClientRect();
-        const availW = Math.max(240, rect.width - 14);
-        const availH = Math.max(150, rect.height - 14);
+        const availW = Math.max(240, rect.width - 12);
+        const availH = Math.max(150, rect.height - 12);
 
-        const maxCellW = Math.floor(availW / state.cols);
-        const maxCellH = Math.floor(availH / state.rows);
-        cellSize = Math.max(20, Math.min(maxCellW, maxCellH));
-
+        cellSize = Math.max(20, Math.min(Math.floor(availW / state.cols), Math.floor(availH / state.rows)));
         const logicalW = cellSize * state.cols;
         const logicalH = cellSize * state.rows;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -817,23 +1043,13 @@ self.addEventListener("fetch", (event) => {
       window.addEventListener("resize", resizeCanvas);
 
       /* =====================================================================
-         13. INTERFAZ HUD, MENÚ FLOTANTE Y BARRA INFERIOR
+         HUD, BARRA INFERIOR Y MENÚ CONTEXTUAL SOBRE CASILLA
          ===================================================================== */
       function showToast(msg) {
         toastBanner.textContent = msg;
         toastBanner.classList.add("visible");
         clearTimeout(toastTimeout);
         toastTimeout = setTimeout(() => toastBanner.classList.remove("visible"), 2600);
-      }
-
-      function showStoryMessage(storyObj) {
-        if (!storyObj) return;
-        storySpeaker.textContent = storyObj.speaker;
-        storyMessage.textContent = storyObj.text;
-        drawCartoonSprite(storyAvatar.getContext("2d"), storyObj.avatar, 40, 46, 68, { rank: 1 });
-        storyAlert.classList.remove("hidden");
-        clearTimeout(storyTimeout);
-        storyTimeout = setTimeout(() => storyAlert.classList.add("hidden"), 6500);
       }
 
       function flashStat(el, cls) {
@@ -845,21 +1061,13 @@ self.addEventListener("fetch", (event) => {
       function updateHUD() {
         hudLives.textContent = state.lives;
         hudCacao.textContent = state.cacao;
-        hudWave.textContent = Math.min(state.waveIndex + 1, state.waves.length);
+        hudWave.textContent = state.waveIndex + 1;
 
-        if (!state.waveActive) {
-          btnWaveAction.classList.remove("speed-active");
-          waveBtnIcon.textContent = "▶";
-          waveBtnText.textContent = `Oleada ${state.waveIndex + 1}`;
-        } else if (state.gameSpeed === 1) {
-          btnWaveAction.classList.remove("speed-active");
-          waveBtnIcon.textContent = "⏩";
-          waveBtnText.textContent = "Vel. x1";
-        } else {
-          btnWaveAction.classList.add("speed-active");
-          waveBtnIcon.textContent = "⚡";
-          waveBtnText.textContent = "Vel. x2";
-        }
+        btnPauseToggle.textContent = state.paused ? "▶ Reanudar" : "⏸ Pausa";
+        btnPauseToggle.classList.toggle("speed-active", state.paused);
+
+        btnSpeedToggle.textContent = state.gameSpeed === 1 ? "⏩ Vel. x1" : "⚡ Vel. x2";
+        btnSpeedToggle.classList.toggle("speed-active", state.gameSpeed === 2);
 
         hudButtons.forEach((btn, idx) => {
           btn.classList.toggle("nav-focus", state.navZone === "hud" && state.hudFocusIdx === idx);
@@ -867,7 +1075,16 @@ self.addEventListener("fetch", (event) => {
       }
 
       function getTowerRankSpec(tower) {
-        return UNIT_SPECS[tower.type].ranks[tower.rank - 1];
+        const baseSpec = UNIT_SPECS[tower.type].ranks[tower.rank - 1];
+        const prof = getActiveProfile();
+        const featherBonus = (tower.type === "lempira" || (tower.type === "warrior" && tower.rank === 3))
+          ? 1 + (prof.upgrades.hawkFeathers || 0) * 0.12
+          : 1;
+        return {
+          ...baseSpec,
+          range: +(baseSpec.range * featherBonus).toFixed(2),
+          damage: Math.round(baseSpec.damage * featherBonus)
+        };
       }
 
       function getTowerNextRankSpec(tower) {
@@ -895,7 +1112,7 @@ self.addEventListener("fetch", (event) => {
           selectedTowerStats.textContent = `Vida: ${Math.ceil(t.hp)}/${t.maxHp} • Daño: ${curSpec.damage}`;
 
           if (nextSpec) {
-            btnUpgradeTower.textContent = `⬆ ${nextSpec.title} (${nextSpec.upgradeCost || curSpec.upgradeCost} 🌰)`;
+            btnUpgradeTower.textContent = `⬆ ${nextSpec.title} (${curSpec.upgradeCost} 🌰)`;
             btnUpgradeTower.classList.toggle("disabled", state.cacao < curSpec.upgradeCost);
           } else {
             btnUpgradeTower.textContent = "★ Rango Máximo";
@@ -911,14 +1128,11 @@ self.addEventListener("fetch", (event) => {
         }
       }
 
-      /* =====================================================================
-         14. MENÚ FLOTANTE SOBRE CASILLA (PARA RUEDA DE DIRECCIONES + OK)
-         ===================================================================== */
       function openCellMenu(c, r) {
         const existing = getTowerAt(c, r);
         const cellType = state.grid[r][c];
         cellMenuOptions.innerHTML = "";
-        cellMenuFocusIdx = 0;
+        state.modalFocusIdx = 0;
 
         if (existing) {
           cellMenuTitle.textContent = `${existing.displayName} (Rango ${existing.rank})`;
@@ -926,50 +1140,48 @@ self.addEventListener("fetch", (event) => {
           const nextSpec = getTowerNextRankSpec(existing);
 
           if (nextSpec) {
-            addCellMenuOption(
-              `⬆ Mejorar: ${nextSpec.title}`,
-              `${curSpec.upgradeCost} 🌰`,
-              false,
-              () => {
-                state.selectedTower = existing;
-                upgradeSelectedTower();
-                closeCellMenu();
-              }
-            );
+            addCellMenuOption(`⬆ Mejorar: ${nextSpec.title}`, `${curSpec.upgradeCost} 🌰`, false, () => {
+              state.selectedTower = existing;
+              upgradeSelectedTower();
+              closeCellMenu();
+            });
           }
 
-          addCellMenuOption("⇄ Mover a otra casilla", "", false, () => {
+          addCellMenuOption("⇄ Mover a otro lugar", "", false, () => {
             state.movingTower = existing;
             state.selectedTower = null;
             closeCellMenu();
             updateDockUI();
-            showToast("Elige una casilla verde libre y pulsa OK para mover");
+            showToast("Elige una zona verde libre y pulsa OK para mover");
           });
 
           const refund = Math.floor(existing.totalInvested * 0.6);
-          addCellMenuOption(`✕ Quitar defensor`, `+${refund} 🌰`, false, () => {
+          addCellMenuOption("✕ Quitar defensor", `+${refund} 🌰`, false, () => {
             state.selectedTower = existing;
             removeSelectedTower();
             closeCellMenu();
           });
 
-          addCellMenuOption("Cancelar", "", true, () => closeCellMenu());
+          addCellMenuOption("✕ Cancelar", "", true, () => closeCellMenu());
         } else if (cellType === 0) {
           cellMenuTitle.textContent = `Desplegar Defensor (${state.cacao} 🌰)`;
 
-          addCellMenuOption("Guerrero Lenca", "25 🌰", false, () => {
+          addCellMenuOption("Guerrero Lenca", "30 🌰", false, () => {
             placeTowerAt(c, r, "warrior");
             closeCellMenu();
-          });
-          addCellMenuOption("Lempira", "85 🌰", false, () => {
+          }, "warrior");
+
+          addCellMenuOption("Lempira", "90 🌰", false, () => {
             placeTowerAt(c, r, "lempira");
             closeCellMenu();
-          });
-          addCellMenuOption("Atalaya de Vigía (2× Caballos)", "95 🌰", false, () => {
+          }, "lempira");
+
+          addCellMenuOption("Atalaya (2× Caballos)", "100 🌰", false, () => {
             placeTowerAt(c, r, "tower");
             closeCellMenu();
-          });
-          addCellMenuOption("Cancelar", "", true, () => closeCellMenu());
+          }, "tower");
+
+          addCellMenuOption("✕ Cancelar", "", true, () => closeCellMenu());
         } else {
           return;
         }
@@ -979,20 +1191,22 @@ self.addEventListener("fetch", (event) => {
         const offsetX = canRect.left - wrapRect.left;
         const offsetY = canRect.top - wrapRect.top;
 
-        let left = offsetX + (c + 0.5) * cellSize - 98;
+        let left = offsetX + (c + 0.5) * cellSize - 112;
         let top = offsetY + r * cellSize - 10;
-        left = Math.max(8, Math.min(wrapRect.width - 215, left));
-        top = Math.max(8, Math.min(wrapRect.height - 190, top));
+        left = Math.max(8, Math.min(wrapRect.width - 240, left));
+        top = Math.max(8, Math.min(wrapRect.height - 210, top));
 
         cellActionMenu.style.left = `${left}px`;
         cellActionMenu.style.top = `${top}px`;
         cellActionMenu.classList.remove("hidden");
-        updateCellMenuFocus();
+        refreshModalFocus();
       }
 
-      function addCellMenuOption(label, rightTag, isCancel, onSelect) {
+      function addCellMenuOption(label, rightTag, isCancel, onSelect, previewUnitType = null) {
         const btn = document.createElement("button");
         btn.type = "button";
+        btn.dataset.nav = "cell-menu";
+        if (previewUnitType) btn.dataset.previewUnit = previewUnitType;
         btn.className = "cell-menu-btn" + (isCancel ? " cancel" : "");
         btn.innerHTML = rightTag ? `<span>${label}</span><strong>${rightTag}</strong>` : `<span>${label}</span>`;
         btn.addEventListener("click", (e) => {
@@ -1002,17 +1216,13 @@ self.addEventListener("fetch", (event) => {
         cellMenuOptions.appendChild(btn);
       }
 
-      function updateCellMenuFocus() {
-        const btns = Array.from(cellMenuOptions.querySelectorAll(".cell-menu-btn"));
-        btns.forEach((b, i) => b.classList.toggle("nav-focus", i === cellMenuFocusIdx));
-      }
-
       function closeCellMenu() {
         cellActionMenu.classList.add("hidden");
+        refreshModalFocus();
       }
 
       /* =====================================================================
-         15. ACCIONES SOBRE DEFENSORES (COLOCAR, MEJORAR, MOVER, QUITAR)
+         ACCIONES SOBRE DEFENSORES
          ===================================================================== */
       function getTowerAt(c, r) {
         return state.towers.find(t => t.c === c && t.r === r) || null;
@@ -1024,7 +1234,7 @@ self.addEventListener("fetch", (event) => {
           return false;
         }
         if (getTowerAt(c, r)) {
-          showToast("Esa casilla ya está ocupada");
+          showToast("Este punto ya tiene un defensor");
           return false;
         }
         const spec = UNIT_SPECS[typeKey];
@@ -1034,22 +1244,31 @@ self.addEventListener("fetch", (event) => {
           return false;
         }
 
-        state.cacao -= spec.cost;
+        const prof = getActiveProfile();
+        const hpBonus = 1 + (prof.upgrades.oakShields || 0) * 0.2;
         const r1 = spec.ranks[0];
+        const maxHp = Math.round(r1.maxHp * hpBonus);
+
+        state.cacao -= spec.cost;
         const tower = {
           c,
           r,
           type: typeKey,
           rank: 1,
           displayName: r1.title,
-          hp: r1.maxHp,
-          maxHp: r1.maxHp,
+          hp: maxHp,
+          maxHp,
           totalInvested: spec.cost,
           cooldown: 0,
           aimAngle: 0,
           distractTimer: 0
         };
         state.towers.push(tower);
+
+        // Mostrar inmediatamente su zona de ataque al colocarlo
+        const rankSpec = getTowerRankSpec(tower);
+        state.recentPlacedRing = { c, r, range: rankSpec.range, timer: 2.3 };
+
         audio.playSFX("build");
         spawnRingParticles(c + 0.5, r + 0.5, "#ffd95a", 12);
         addFloatingText(c + 0.5, r + 0.2, `-${spec.cost} 🌰`, "#ffe082");
@@ -1065,7 +1284,7 @@ self.addEventListener("fetch", (event) => {
         const curSpec = getTowerRankSpec(t);
         const nextSpec = getTowerNextRankSpec(t);
         if (!nextSpec) {
-          showToast("Este defensor ya alcanzó su máximo rango");
+          showToast("Este defensor ya alcanzó su rango máximo");
           return;
         }
         const cost = curSpec.upgradeCost;
@@ -1075,11 +1294,14 @@ self.addEventListener("fetch", (event) => {
           return;
         }
 
+        const prof = getActiveProfile();
+        const hpBonus = 1 + (prof.upgrades.oakShields || 0) * 0.2;
+
         state.cacao -= cost;
         t.rank += 1;
         t.totalInvested += cost;
-        t.maxHp = nextSpec.maxHp;
-        t.hp = nextSpec.maxHp;
+        t.maxHp = Math.round(nextSpec.maxHp * hpBonus);
+        t.hp = t.maxHp;
 
         if (t.type === "warrior" && t.rank === 3) {
           const captainName = ALLIED_CAPTAINS[state.captainCounter % ALLIED_CAPTAINS.length];
@@ -1088,6 +1310,9 @@ self.addEventListener("fetch", (event) => {
         } else {
           t.displayName = nextSpec.title;
         }
+
+        const newSpec = getTowerRankSpec(t);
+        state.recentPlacedRing = { c: t.c, r: t.r, range: newSpec.range, timer: 2.0 };
 
         audio.playSFX("upgrade");
         spawnRingParticles(t.c + 0.5, t.r + 0.5, "#6bff6b", 18);
@@ -1123,13 +1348,15 @@ self.addEventListener("fetch", (event) => {
           if (state.grid[r][c] === 0 && !getTowerAt(c, r)) {
             state.movingTower.c = c;
             state.movingTower.r = r;
+            const rankSpec = getTowerRankSpec(state.movingTower);
+            state.recentPlacedRing = { c, r, range: rankSpec.range, timer: 2.0 };
             audio.playSFX("build");
             spawnRingParticles(c + 0.5, r + 0.5, "#7be86b", 12);
             showToast(`${state.movingTower.displayName} trasladado`);
             state.movingTower = null;
             updateDockUI();
           } else {
-            showToast("Elige una casilla verde vacía para moverlo");
+            showToast("Elige una zona verde libre para moverlo");
           }
           return;
         }
@@ -1160,43 +1387,43 @@ self.addEventListener("fetch", (event) => {
       }
 
       /* =====================================================================
-         16. CONTROL DE OLEADAS Y EVENTOS DE PERSONAJES COMPLEMENTARIOS
+         OLEADAS AUTOMÁTICAS CON CUENTA REGRESIVA DE 3 SEGUNDOS EN EL CENTRO
          ===================================================================== */
-      function startNextWave() {
-        audio.ensureContext();
-        if (settings.musicEnabled) audio.startMusic();
-        if (state.gameOver) return;
+      function launchCurrentWave() {
+        const scenario = SCENARIOS[state.selectedScenarioIdx];
+        const diffMult = state.difficulty === "easy" ? 0.85 : state.difficulty === "hard" ? 1.42 : 1.15;
 
-        if (state.waveActive) {
-          state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
-          audio.playSFX("cursor");
-          updateHUD();
-          return;
+        if (scenario.isEndless && state.waveIndex >= state.waves.length) {
+          state.waves.push(
+            generateSingleWave(scenario.id, state.waveIndex + 1, diffMult, scenario.tunnels.length > 0, scenario.paths.length)
+          );
         }
 
-        if (state.waveIndex >= state.waves.length) return;
-
         const waveObj = state.waves[state.waveIndex];
+        if (!waveObj) return;
+
+        // Si hay aviso narrativo de La Doncella o La Sabia, mostrar modal grande que pausa el juego hasta dar OK
         if (waveObj.story) {
-          showStoryMessage(waveObj.story);
+          showStoryModal(waveObj.story);
           if (waveObj.story.avatar === "wise") {
-            let healed = 0;
             for (const t of state.towers) {
-              if (t.hp < t.maxHp) {
-                t.hp = Math.min(t.maxHp, t.hp + 35);
-                healed++;
-              }
+              if (t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + 45);
             }
-            if (healed > 0) showToast("La Sabia de la Montaña curó a tus guerreros");
           }
         }
 
         const queue = [];
+        const pathsCount = state.paths.length;
+        let roundRobin = 0;
+
         for (const g of waveObj.groups) {
           const spec = ENEMY_SPECS[g.type];
           for (let i = 0; i < g.count; i++) {
+            const pathIdx = roundRobin % pathsCount;
+            roundRobin++;
             queue.push({
               type: g.type,
+              pathIdx,
               hp: Math.round(spec.baseHp * g.scale),
               maxHp: Math.round(spec.baseHp * g.scale),
               speed: spec.speed,
@@ -1207,19 +1434,22 @@ self.addEventListener("fetch", (event) => {
         }
 
         state.spawnQueue = queue;
-        state.spawnTimer = 0.25;
+        state.spawnTimer = 0.2;
         state.waveActive = true;
+        waveCountdownBanner.classList.add("hidden");
         audio.playSFX("build");
         updateHUD();
       }
 
       /* =====================================================================
-         17. SIMULACIÓN DE BATALLA (DEFENSORES, ENEMIGOS, ARCABUCEROS, EMISARIOS)
+         SIMULACIÓN DE BATALLA (MÚLTIPLES RUTAS, TÚNELES Y COMBATE)
          ===================================================================== */
       function spawnEnemy(spec) {
-        const start = state.waypoints[0];
+        const path = state.paths[spec.pathIdx] || state.paths[0];
+        const start = path[0];
         state.enemies.push({
           type: spec.type,
+          pathIdx: spec.pathIdx,
           x: start.c + 0.5,
           y: start.r + 0.5,
           waypointIndex: 1,
@@ -1257,8 +1487,32 @@ self.addEventListener("fetch", (event) => {
       function updateSimulation(dt) {
         if (state.screen !== "game" || state.gameOver) return;
         state.pulseTime += dt;
+
+        // Pausar simulación si hay un modal abierto o el botón Pausa está activo
+        if (state.paused || getActiveModal()) return;
+
         const simDt = dt * state.gameSpeed;
 
+        if (state.recentPlacedRing) {
+          state.recentPlacedRing.timer -= dt;
+          if (state.recentPlacedRing.timer <= 0) state.recentPlacedRing = null;
+        }
+
+        // Cuenta regresiva automática de 3 segundos en el centro antes de cada oleada
+        if (!state.waveActive && state.waveCountdown > 0) {
+          state.waveCountdown -= simDt;
+          const secLeft = Math.max(1, Math.ceil(state.waveCountdown));
+          countdownTitle.textContent = `⚔️ Oleada ${state.waveIndex + 1} en camino...`;
+          countdownNumber.textContent = String(secLeft);
+          waveCountdownBanner.classList.remove("hidden");
+
+          if (state.waveCountdown <= 0) {
+            state.waveCountdown = 0;
+            launchCurrentWave();
+          }
+        }
+
+        // Aparición de tropas en oleada
         if (state.waveActive && state.spawnQueue.length > 0) {
           state.spawnTimer -= simDt;
           if (state.spawnTimer <= 0) {
@@ -1268,16 +1522,19 @@ self.addEventListener("fetch", (event) => {
           }
         }
 
+        // Movimiento de enemigos por sus respectivos caminos y túneles
         for (let i = state.enemies.length - 1; i >= 0; i--) {
           const e = state.enemies[i];
           const eSpec = ENEMY_SPECS[e.type];
+          const path = state.paths[e.pathIdx] || state.paths[0];
+
           e.walkPhase += simDt * (eSpec.isCavalry ? 12 : 8);
           if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - simDt * 4);
 
           if (e.type === "emissary") {
             for (const t of state.towers) {
               if (Math.hypot(t.c + 0.5 - e.x, t.r + 0.5 - e.y) <= eSpec.distractRadius) {
-                t.distractTimer = 0.6;
+                t.distractTimer = 0.65;
               }
             }
           }
@@ -1308,13 +1565,13 @@ self.addEventListener("fetch", (event) => {
                     state.selectedTower = null;
                     updateDockUI();
                   }
-                  showToast(`¡${nearestTower.displayName} fue derrotado por un arcabucero!`);
+                  showToast(`¡${nearestTower.displayName} cayó ante el fuego de arcabuz!`);
                 }
               }
             }
           }
 
-          const wp = state.waypoints[e.waypointIndex];
+          const wp = path[e.waypointIndex];
           if (!wp) continue;
           const tx = wp.c + 0.5;
           const ty = wp.r + 0.5;
@@ -1326,15 +1583,27 @@ self.addEventListener("fetch", (event) => {
           if (dist <= step) {
             e.x = tx;
             e.y = ty;
-            e.waypointIndex++;
-            if (e.waypointIndex >= state.waypoints.length) {
+
+            // Si este punto es entrada de túnel subterráneo, teletransportar a la boca de salida
+            if (wp.tunnelTo) {
+              audio.playSFX("tunnel");
+              spawnRingParticles(tx, ty, "#3d2b1f", 10);
+              e.x = wp.tunnelTo.c + 0.5;
+              e.y = wp.tunnelTo.r + 0.5;
+              spawnRingParticles(e.x, e.y, "#ffd95a", 10);
+              e.waypointIndex += 2;
+            } else {
+              e.waypointIndex++;
+            }
+
+            if (e.waypointIndex >= path.length) {
               state.enemies.splice(i, 1);
               const loss = e.type === "caceres" ? 3 : 1;
               state.lives = Math.max(0, state.lives - loss);
               audio.playSFX("damage");
               flashStat(pillLives, "flash-damage");
-              spawnRingParticles(tx, ty, "#ff6b6b", 14);
-              addFloatingText(tx, ty - 0.3, `-${loss} 🛡️`, "#ff8a8a");
+              spawnRingParticles(e.x, e.y, "#ff6b6b", 14);
+              addFloatingText(e.x, e.y - 0.3, `-${loss} 🛡️`, "#ff8a8a");
               updateHUD();
 
               if (state.lives <= 0) {
@@ -1348,6 +1617,7 @@ self.addEventListener("fetch", (event) => {
           }
         }
 
+        // Disparo de defensores
         for (const t of state.towers) {
           if (t.distractTimer > 0) t.distractTimer = Math.max(0, t.distractTimer - simDt);
           const rateFactor = t.distractTimer > 0 ? 0.55 : 1.0;
@@ -1374,9 +1644,11 @@ self.addEventListener("fetch", (event) => {
             t.aimAngle = Math.atan2(target.y - cy, target.x - cx);
             if (t.cooldown <= 0) {
               t.cooldown = rSpec.fireInterval;
-              const isCav = ENEMY_SPECS[target.type].isCavalry;
-              const mult = (isCav && rSpec.cavalryMultiplier) ? rSpec.cavalryMultiplier : 1;
-              const dmg = Math.round(rSpec.damage * mult);
+              const eSpec = ENEMY_SPECS[target.type];
+              const isCav = eSpec.isCavalry;
+              const cavMult = (isCav && rSpec.cavalryMultiplier) ? rSpec.cavalryMultiplier : 1;
+              const armorMult = rSpec.projKind === "stone" ? (eSpec.stoneArmor || 1) : 1;
+              const dmg = Math.max(4, Math.round(rSpec.damage * cavMult * armorMult));
 
               audio.playSFX(rSpec.projKind === "spear" ? "spear" : rSpec.projKind === "stone" ? "stone" : "arrow");
               state.projectiles.push({
@@ -1386,13 +1658,14 @@ self.addEventListener("fetch", (event) => {
                 speed: rSpec.projSpeed,
                 damage: dmg,
                 kind: rSpec.projKind,
-                isBonus: mult > 1,
+                isBonus: cavMult > 1,
                 angle: t.aimAngle
               });
             }
           }
         }
 
+        // Proyectiles
         for (let i = state.projectiles.length - 1; i >= 0; i--) {
           const p = state.projectiles[i];
           const target = p.target;
@@ -1433,6 +1706,7 @@ self.addEventListener("fetch", (event) => {
           }
         }
 
+        // Partículas y textos flotantes
         for (let i = state.particles.length - 1; i >= 0; i--) {
           const pt = state.particles[i];
           pt.x += pt.vx * dt;
@@ -1447,19 +1721,36 @@ self.addEventListener("fetch", (event) => {
           if (ft.life <= 0) state.floatingTexts.splice(i, 1);
         }
 
+        // Fin de oleada -> Iniciar cuenta regresiva automática de 3 segundos
         if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
           state.waveActive = false;
-          state.gameSpeed = 1;
-          if (state.waveIndex + 1 >= state.waves.length) {
+          const scenario = SCENARIOS[state.selectedScenarioIdx];
+          const prof = getActiveProfile();
+
+          if (scenario.isEndless) {
+            const completedWave = state.waveIndex + 1;
+            if (completedWave > (prof.bestEndlessWave || 0)) {
+              prof.bestEndlessWave = completedWave;
+            }
+            prof.goldenCacao += 12;
+            saveProfiles();
+
+            state.waveIndex++;
+            state.cacao += 35;
+            state.waveCountdown = 3.2;
+            audio.playSFX("cacao");
+            updateHUD();
+            updateDockUI();
+          } else if (state.waveIndex + 1 >= state.waves.length) {
             triggerEndGame(true);
           } else {
             state.waveIndex++;
             const bonus = 30;
             state.cacao += bonus;
+            state.waveCountdown = 3.2;
             audio.playSFX("cacao");
             updateHUD();
             updateDockUI();
-            showToast(`¡Oleada superada! +${bonus} semillas de cacao`);
           }
         }
       }
@@ -1467,143 +1758,349 @@ self.addEventListener("fetch", (event) => {
       function triggerEndGame(victory) {
         state.gameOver = true;
         state.waveActive = false;
+        waveCountdownBanner.classList.add("hidden");
         closeCellMenu();
-        endModal.classList.remove("hidden");
+
         const sc = SCENARIOS[state.selectedScenarioIdx];
+        const prof = getActiveProfile();
+        endModal.classList.remove("hidden");
+        state.modalFocusIdx = 0;
 
         if (victory) {
           audio.playSFX("victory");
+          const lifeRatio = state.lives / state.maxLives;
+          const earnedStars = lifeRatio >= 0.85 ? 3 : lifeRatio >= 0.5 ? 2 : 1;
+          const goldReward = 35 + earnedStars * 15 + state.selectedScenarioIdx * 10;
+
+          if (earnedStars > (prof.stars[sc.id] || 0)) {
+            prof.stars[sc.id] = earnedStars;
+          }
+          if (sc.id >= prof.unlockedScenario && sc.id + 1 < SCENARIOS.length) {
+            prof.unlockedScenario = sc.id + 1;
+          }
+          prof.goldenCacao += goldReward;
+          saveProfiles();
+
           modalBadge.textContent = "🏆";
           modalTitle.textContent = `¡Victoria en ${sc.shortName}!`;
-          modalBody.textContent = `Has defendido con honor ${sc.title}. La unión de los pueblos lencas y el liderazgo de Lempira protegen nuestras montañas.`;
+          modalStars.textContent = "⭐".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
+          modalBody.textContent = `Has ganado +${goldReward} Cacao Dorado ✨ para mejorar tu Aldea Lenca. La resistencia de Lempira continúa firme.`;
           btnModalNext.classList.toggle("hidden", state.selectedScenarioIdx >= SCENARIOS.length - 1);
         } else {
           audio.playSFX("damage");
+          const consolationGold = Math.max(5, state.waveIndex * 4);
+          prof.goldenCacao += consolationGold;
+          saveProfiles();
+
           modalBadge.textContent = "🛡️";
           modalTitle.textContent = "¡Reagrupemos las fuerzas!";
-          modalBody.textContent = "Las tropas llegaron al Peñón. Sube de rango a tus Guerreros Lencas para resistir los arcabuces y usa Atalayas contra la caballería.";
+          modalStars.textContent = sc.isEndless ? `Oleada alcanzada: ${state.waveIndex + 1}` : "☆☆☆";
+          modalBody.textContent = `Obtuviste +${consolationGold} Cacao Dorado ✨ por tu resistencia. Sube de rango a tus Guerreros Lencas y coloca Atalayas frente a los túneles y caminos.`;
           btnModalNext.classList.add("hidden");
         }
+        refreshModalFocus();
       }
 
       /* =====================================================================
-         18. RENDERIZADO DEL TABLERO EN CANVAS
+         RENDERIZADO REALISTA DEL PAISAJE (SIN CUADRÍCULA VISIBLE)
          ===================================================================== */
-      function drawBoard() {
+      function drawRealisticLandscape() {
         const s = cellSize;
+        const w = s * state.cols;
+        const h = s * state.rows;
 
-        for (let r = 0; r < state.rows; r++) {
-          for (let c = 0; c < state.cols; c++) {
-            const x = c * s;
-            const y = r * s;
-            const cellType = state.grid[r][c];
+        // 1. Pradera montañosa continua con degradado cálido y textura suave
+        const meadowGrad = ctx.createLinearGradient(0, 0, w, h);
+        meadowGrad.addColorStop(0, "#639a4b");
+        meadowGrad.addColorStop(0.5, "#54883e");
+        meadowGrad.addColorStop(1, "#447331");
+        ctx.fillStyle = meadowGrad;
+        ctx.fillRect(0, 0, w, h);
 
-            if (cellType === 0) {
-              ctx.fillStyle = (r + c) % 2 === 0 ? "#5e9447" : "#568a40";
-              ctx.fillRect(x, y, s, s);
-              ctx.strokeStyle = "rgba(255, 248, 220, 0.14)";
-              ctx.lineWidth = 1;
-              ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
-            } else {
-              ctx.fillStyle = "#d4a66a";
-              ctx.fillRect(x, y, s, s);
-              ctx.fillStyle = "#dfb57d";
-              ctx.fillRect(x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76);
+        // Colinas suaves de fondo
+        ctx.fillStyle = "rgba(255, 232, 163, 0.08)";
+        ctx.beginPath();
+        ctx.ellipse(w * 0.25, h * 0.2, w * 0.28, h * 0.16, 0, 0, Math.PI * 2);
+        ctx.ellipse(w * 0.75, h * 0.78, w * 0.32, h * 0.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Riachuelo natural de montaña en una esquina libre
+        ctx.save();
+        ctx.strokeStyle = "#4895ef";
+        ctx.lineWidth = s * 0.28;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(w * 0.12, 0);
+        ctx.quadraticCurveTo(w * 0.18, h * 0.45, w * 0.08, h);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.lineWidth = s * 0.07;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.12, 0);
+        ctx.quadraticCurveTo(w * 0.18, h * 0.45, w * 0.08, h);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Caminos de tierra orgánicos (trazados continuos con borde de tierra oscura y centro ocre)
+        for (const path of state.paths) {
+          // Dividir en segmentos continuos (interrumpidos solo si hay túnel subterráneo)
+          let segment = [];
+          const segments = [];
+          for (let i = 0; i < path.length; i++) {
+            const pt = path[i];
+            segment.push(pt);
+            if (pt.tunnelTo) {
+              segments.push(segment);
+              segment = [];
             }
           }
+          if (segment.length > 0) segments.push(segment);
+
+          for (const seg of segments) {
+            if (seg.length < 2) continue;
+
+            // Sombra / borde exterior del camino
+            ctx.save();
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.strokeStyle = "#8c6239";
+            ctx.lineWidth = s * 0.72;
+            ctx.beginPath();
+            seg.forEach((p, idx) => {
+              const px = (p.c + 0.5) * s;
+              const py = (p.r + 0.5) * s;
+              if (idx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+
+            // Tierra ocre principal
+            ctx.strokeStyle = "#d4a36a";
+            ctx.lineWidth = s * 0.58;
+            ctx.stroke();
+
+            // Huella central iluminada del sendero
+            ctx.strokeStyle = "#e3b982";
+            ctx.lineWidth = s * 0.28;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Flecha de entrada en el inicio de cada sendero
+          const entry = path[0];
+          const ex = (entry.c + 0.45) * s;
+          const ey = (entry.r + 0.5) * s;
+          ctx.fillStyle = "#b83b24";
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 0.18, ey - s * 0.15);
+          ctx.lineTo(ex + s * 0.18, ey);
+          ctx.lineTo(ex - s * 0.18, ey + s * 0.15);
+          ctx.closePath();
+          ctx.fill();
         }
 
+        // 4. Túneles subterráneos (cueva de entrada, línea punteada bajo tierra y cueva de salida)
+        for (const tun of state.tunnels) {
+          const x1 = (tun.entry.c + 0.5) * s;
+          const y1 = (tun.entry.r + 0.5) * s;
+          const x2 = (tun.exit.c + 0.5) * s;
+          const y2 = (tun.exit.r + 0.5) * s;
+
+          // Ruta subterránea sutil
+          ctx.save();
+          ctx.strokeStyle = "rgba(44, 30, 18, 0.35)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.restore();
+
+          drawTunnelCave(x1, y1, s, true);
+          drawTunnelCave(x2, y2, s, false);
+        }
+
+        // 5. Vegetación natural (pinos ocotes, rocas y flores)
         for (const d of state.decorations) {
           if (getTowerAt(d.c, d.r)) continue;
           const dx = (d.c + d.ox) * s;
           const dy = (d.r + d.oy) * s;
-          if (d.kind === "flower") {
+
+          if (d.kind === "pine") {
+            ctx.fillStyle = "rgba(0,0,0,0.2)";
+            ctx.beginPath();
+            ctx.ellipse(dx, dy + s * 0.18, s * 0.16, s * 0.06, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#5c3a21";
+            ctx.fillRect(dx - s * 0.03, dy + s * 0.05, s * 0.06, s * 0.13);
+
+            ctx.fillStyle = "#2b5927";
+            ctx.beginPath();
+            ctx.moveTo(dx, dy - s * 0.22);
+            ctx.lineTo(dx - s * 0.16, dy + s * 0.08);
+            ctx.lineTo(dx + s * 0.16, dy + s * 0.08);
+            ctx.closePath();
+            ctx.fill();
+          } else if (d.kind === "rock") {
+            ctx.fillStyle = "#8d867a";
+            ctx.strokeStyle = "#4a453d";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(dx, dy, s * 0.13, s * 0.09, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
             ctx.fillStyle = "#ffd95a";
             ctx.beginPath();
-            ctx.arc(dx, dy, s * 0.045, 0, Math.PI * 2);
+            ctx.arc(dx, dy, s * 0.04, 0, Math.PI * 2);
             ctx.fill();
-          } else {
-            ctx.strokeStyle = "#3c6b2b";
-            ctx.lineWidth = 1.8;
+            ctx.fillStyle = "#fff8e8";
             ctx.beginPath();
-            ctx.moveTo(dx, dy + s * 0.05);
-            ctx.lineTo(dx - s * 0.03, dy - s * 0.03);
-            ctx.moveTo(dx, dy + s * 0.05);
-            ctx.lineTo(dx + s * 0.03, dy - s * 0.03);
-            ctx.stroke();
+            ctx.arc(dx + s * 0.06, dy + s * 0.03, s * 0.03, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
 
-        const goal = state.waypoints[state.waypoints.length - 1];
+        // 6. Fortaleza del Peñón de Cerquín en la meta
+        const mainPath = state.paths[0];
+        const goal = mainPath[mainPath.length - 1];
         const gx = goal.c * s;
         const gy = goal.r * s;
         ctx.save();
         ctx.fillStyle = "#7c7365";
         ctx.strokeStyle = "#2c1e12";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(gx + s * 0.1, gy + s * 0.88);
-        ctx.lineTo(gx + s * 0.25, gy + s * 0.28);
-        ctx.lineTo(gx + s * 0.58, gy + s * 0.15);
-        ctx.lineTo(gx + s * 0.88, gy + s * 0.36);
-        ctx.lineTo(gx + s * 0.92, gy + s * 0.88);
+        ctx.moveTo(gx + s * 0.06, gy + s * 0.92);
+        ctx.lineTo(gx + s * 0.22, gy + s * 0.24);
+        ctx.lineTo(gx + s * 0.56, gy + s * 0.1);
+        ctx.lineTo(gx + s * 0.88, gy + s * 0.32);
+        ctx.lineTo(gx + s * 0.94, gy + s * 0.92);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#e63946";
+        ctx.fillStyle = "#d62828";
         ctx.beginPath();
-        ctx.moveTo(gx + s * 0.58, gy + s * 0.05);
-        ctx.lineTo(gx + s * 0.82, gy + s * 0.12);
-        ctx.lineTo(gx + s * 0.58, gy + s * 0.2);
+        ctx.moveTo(gx + s * 0.56, gy + s * 0.02);
+        ctx.lineTo(gx + s * 0.84, gy + s * 0.1);
+        ctx.lineTo(gx + s * 0.56, gy + s * 0.18);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
       }
 
+      function drawTunnelCave(cx, cy, s, isEntry) {
+        ctx.save();
+        // Arco de piedra de la cueva
+        ctx.fillStyle = "#6e6559";
+        ctx.strokeStyle = "#26180d";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + s * 0.12, s * 0.34, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Interior oscuro del túnel
+        ctx.fillStyle = "#1a120b";
+        ctx.beginPath();
+        ctx.arc(cx, cy + s * 0.12, s * 0.22, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Indicador de dirección
+        ctx.fillStyle = isEntry ? "#ff7b54" : "#7be86b";
+        ctx.font = `900 ${Math.max(9, Math.floor(s * 0.18))}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(isEntry ? "⬇" : "⬆", cx, cy + s * 0.28);
+        ctx.restore();
+      }
+
+      /* =====================================================================
+         ZONA DE ATAQUE SIEMPRE VISIBLE AL COLOCAR / SELECCIONAR / PREVISUALIZAR
+         ===================================================================== */
       function drawRangesAndTowers() {
         const s = cellSize;
 
+        // 1. Alcance de torre seleccionada
         if (state.selectedTower) {
           const t = state.selectedTower;
           const rSpec = getTowerRankSpec(t);
+          drawRangeCircle((t.c + 0.5) * s, (t.r + 0.5) * s, rSpec.range * s, "rgba(255, 232, 117, 0.22)", "#ffe047");
+        }
+
+        // 2. Alcance recién colocada (permanece visible 2.3 segundos tras construir)
+        if (state.recentPlacedRing) {
+          const rp = state.recentPlacedRing;
+          const alpha = Math.min(1, rp.timer / 0.8);
           ctx.save();
-          ctx.fillStyle = "rgba(255, 232, 117, 0.2)";
-          ctx.strokeStyle = "#ffe047";
-          ctx.lineWidth = 2;
-          ctx.setLineDash([5, 4]);
-          ctx.beginPath();
-          ctx.arc((t.c + 0.5) * s, (t.r + 0.5) * s, rSpec.range * s, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          ctx.globalAlpha = alpha;
+          drawRangeCircle((rp.c + 0.5) * s, (rp.r + 0.5) * s, rp.range * s, "rgba(123, 232, 107, 0.22)", "#9eff8f");
           ctx.restore();
         }
 
+        // 3. Previsualización de alcance ANTES de colocar (cuando hay unidad armada o menú abierto)
+        let previewType = state.armedUnitType;
+        if (!previewType && !cellActionMenu.classList.contains("hidden")) {
+          const focusedMenuBtn = cellMenuOptions.querySelector(".cell-menu-btn.nav-focus");
+          if (focusedMenuBtn && focusedMenuBtn.dataset.previewUnit) {
+            previewType = focusedMenuBtn.dataset.previewUnit;
+          }
+        }
+
+        if (previewType) {
+          const { c, r } = state.cursor;
+          if (state.grid[r][c] === 0 && !getTowerAt(c, r)) {
+            const prof = getActiveProfile();
+            const featherBonus = previewType === "lempira" ? 1 + (prof.upgrades.hawkFeathers || 0) * 0.12 : 1;
+            const rangeCells = UNIT_SPECS[previewType].ranks[0].range * featherBonus;
+            drawRangeCircle((c + 0.5) * s, (r + 0.5) * s, rangeCells * s, "rgba(123, 232, 107, 0.25)", "#7be86b");
+          }
+        }
+
+        // 4. Dibujar defensores colocados
         for (const t of state.towers) {
           const cx = (t.c + 0.5) * s;
           const cy = (t.r + 0.5) * s;
-          drawCartoonSprite(ctx, t.type, cx, cy, s * 0.92, {
+          drawCartoonSprite(ctx, t.type, cx, cy, s * 0.94, {
             rank: t.rank,
             aimAngle: t.aimAngle
           });
 
           if (t.hp < t.maxHp) {
             const bw = s * 0.62;
-            const bh = 4;
+            const bh = 4.5;
             const ratio = Math.max(0, t.hp / t.maxHp);
             ctx.fillStyle = "rgba(0,0,0,0.75)";
-            ctx.fillRect(cx - bw / 2, cy - s * 0.44, bw, bh);
+            ctx.fillRect(cx - bw / 2, cy - s * 0.45, bw, bh);
             ctx.fillStyle = "#52d652";
-            ctx.fillRect(cx - bw / 2, cy - s * 0.44, bw * ratio, bh);
+            ctx.fillRect(cx - bw / 2, cy - s * 0.45, bw * ratio, bh);
           }
 
           if (t.distractTimer > 0) {
             ctx.fillStyle = "#ffe047";
-            ctx.font = `900 ${Math.max(10, Math.floor(s * 0.22))}px sans-serif`;
+            ctx.font = `900 ${Math.max(11, Math.floor(s * 0.24))}px sans-serif`;
             ctx.textAlign = "center";
-            ctx.fillText("?", cx, cy - s * 0.46);
+            ctx.fillText("?", cx, cy - s * 0.48);
           }
         }
+      }
+
+      function drawRangeCircle(cx, cy, radius, fillStyle, strokeStyle) {
+        ctx.save();
+        ctx.fillStyle = fillStyle;
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
 
       function drawEnemiesAndProjectiles() {
@@ -1612,18 +2109,18 @@ self.addEventListener("fetch", (event) => {
         for (const e of state.enemies) {
           const ex = e.x * s;
           const ey = e.y * s;
-          drawCartoonSprite(ctx, e.type, ex, ey, s * 0.92, {
+          drawCartoonSprite(ctx, e.type, ex, ey, s * 0.94, {
             phase: e.walkPhase,
             hitFlash: e.hitFlash
           });
 
-          const bw = s * 0.6;
-          const bh = Math.max(4, s * 0.08);
+          const bw = s * 0.62;
+          const bh = Math.max(4.5, s * 0.085);
           const ratio = Math.max(0, e.hp / e.maxHp);
-          ctx.fillStyle = "rgba(18, 18, 18, 0.78)";
-          ctx.fillRect(ex - bw / 2, ey - s * 0.46, bw, bh);
+          ctx.fillStyle = "rgba(18, 18, 18, 0.8)";
+          ctx.fillRect(ex - bw / 2, ey - s * 0.48, bw, bh);
           ctx.fillStyle = ratio > 0.5 ? "#52d652" : ratio > 0.25 ? "#ffca3a" : "#ff595e";
-          ctx.fillRect(ex - bw / 2 + 1, ey - s * 0.46 + 1, (bw - 2) * ratio, bh - 2);
+          ctx.fillRect(ex - bw / 2 + 1, ey - s * 0.48 + 1, (bw - 2) * ratio, bh - 2);
         }
 
         for (const p of state.projectiles) {
@@ -1640,17 +2137,17 @@ self.addEventListener("fetch", (event) => {
             ctx.fill();
           } else if (p.kind === "spear") {
             ctx.strokeStyle = "#ffd95a";
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 3.2;
             ctx.beginPath();
-            ctx.moveTo(-s * 0.18, 0);
-            ctx.lineTo(s * 0.18, 0);
+            ctx.moveTo(-s * 0.19, 0);
+            ctx.lineTo(s * 0.19, 0);
             ctx.stroke();
           } else {
             ctx.strokeStyle = p.kind === "lempira_arrow" ? "#ffd95a" : "#ffffff";
-            ctx.lineWidth = 2.4;
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.moveTo(-s * 0.14, 0);
-            ctx.lineTo(s * 0.14, 0);
+            ctx.moveTo(-s * 0.15, 0);
+            ctx.lineTo(s * 0.15, 0);
             ctx.stroke();
           }
           ctx.restore();
@@ -1669,10 +2166,10 @@ self.addEventListener("fetch", (event) => {
         for (const ft of state.floatingTexts) {
           ctx.save();
           ctx.globalAlpha = Math.min(1, ft.life * 1.4);
-          ctx.font = `900 ${Math.max(12, Math.floor(s * 0.22))}px sans-serif`;
+          ctx.font = `900 ${Math.max(13, Math.floor(s * 0.23))}px sans-serif`;
           ctx.textAlign = "center";
           ctx.strokeStyle = "#2c1e12";
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 3.2;
           ctx.strokeText(ft.text, ft.x * s, ft.y * s);
           ctx.fillStyle = ft.color;
           ctx.fillText(ft.text, ft.x * s, ft.y * s);
@@ -1686,150 +2183,140 @@ self.addEventListener("fetch", (event) => {
         const x = c * s;
         const y = r * s;
         const pulse = (Math.sin(state.pulseTime * 6) + 1) * 0.5;
-        const pad = 2.5 + pulse * 1.5;
+        const pad = 3 + pulse * 1.5;
+
+        const isValidBuild = state.grid[r][c] === 0 && !getTowerAt(c, r);
 
         ctx.save();
-        ctx.strokeStyle = state.navZone === "grid" ? "#ffe047" : "rgba(255, 224, 71, 0.45)";
+        ctx.strokeStyle = state.navZone === "grid"
+          ? (isValidBuild ? "#ffe047" : "#ff9f43")
+          : "rgba(255, 224, 71, 0.45)";
         ctx.lineWidth = state.navZone === "grid" ? 3.5 : 2;
-        ctx.strokeRect(x + pad, y + pad, s - pad * 2, s - pad * 2);
+        ctx.beginPath();
+        ctx.roundRect(x + pad, y + pad, s - pad * 2, s - pad * 2, 10);
+        ctx.stroke();
         ctx.restore();
       }
 
       function render() {
         if (state.screen !== "game") return;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawBoard();
+        drawRealisticLandscape();
         drawRangesAndTowers();
         drawEnemiesAndProjectiles();
         drawHybridCursor();
       }
 
       /* =====================================================================
-         19. CONTROL UNIVERSAL (TOQUE, RATÓN, FLECHAS + OK Y GAMEPAD BLUETOOTH)
+         NAVEGACIÓN 100% ACCESIBLE CON FLECHAS + OK EN TODOS LOS MENÚS
          ===================================================================== */
-      function updateStartScreenFocus() {
-        scenarioCards.forEach((c, i) => c.classList.toggle("nav-focus", state.startFocusIdx === i));
-        btnStartGame.classList.toggle("nav-focus", state.startFocusIdx === 4);
-        btnOpenCatalogStart.classList.toggle("nav-focus", state.startFocusIdx === 5);
-        btnOpenSettingsStart.classList.toggle("nav-focus", state.startFocusIdx === 6);
-        btnOpenInstallStart.classList.toggle("nav-focus", state.startFocusIdx === 7);
-        btnDownloadZipStart.classList.toggle("nav-focus", state.startFocusIdx === 8);
+      function getActiveModal() {
+        if (!storyModal.classList.contains("hidden")) return "story";
+        if (!profilesModal.classList.contains("hidden")) return "profiles";
+        if (!villageModal.classList.contains("hidden")) return "village";
+        if (!catalogModal.classList.contains("hidden")) return "catalog";
+        if (!settingsModal.classList.contains("hidden")) return "settings";
+        if (!installModal.classList.contains("hidden")) return "install";
+        if (!endModal.classList.contains("hidden")) return "end";
+        if (!cellActionMenu.classList.contains("hidden")) return "cell-menu";
+        return null;
       }
 
-      function dispatchNavAction(action) {
-        audio.ensureContext();
-
-        if (!installModal.classList.contains("hidden")) {
-          if (action === "confirm" && !btnTriggerPwaInstall.classList.contains("hidden")) {
-            btnTriggerPwaInstall.click();
-          } else if (action === "confirm" || action === "back") {
-            closeInstallModal();
-          }
-          return;
+      function getFocusableItemsForContext(contextName) {
+        if (contextName === "story") return [btnStoryOk];
+        if (contextName === "profiles") return Array.from(profilesModal.querySelectorAll('[data-nav="profiles"]'));
+        if (contextName === "village") return Array.from(villageModal.querySelectorAll('[data-nav="village"]'));
+        if (contextName === "catalog") return Array.from(catalogModal.querySelectorAll('[data-nav="catalog"]'));
+        if (contextName === "settings") return Array.from(settingsModal.querySelectorAll('[data-nav="settings"]'));
+        if (contextName === "install") {
+          return Array.from(installModal.querySelectorAll('[data-nav="install"]')).filter(el => !el.classList.contains("hidden"));
         }
-
-        if (!storyAlert.classList.contains("hidden") && (action === "confirm" || action === "back")) {
-          storyAlert.classList.add("hidden");
-          return;
+        if (contextName === "end") {
+          return Array.from(endModal.querySelectorAll('[data-nav="end"]')).filter(el => !el.classList.contains("hidden"));
         }
+        if (contextName === "cell-menu") return Array.from(cellMenuOptions.querySelectorAll(".cell-menu-btn"));
+        if (contextName === "start") return Array.from(startScreen.querySelectorAll('[data-nav="start"]'));
+        return [];
+      }
 
-        if (!catalogModal.classList.contains("hidden")) {
-          if (action === "left" || action === "right") {
-            state.codexTab = state.codexTab === "defenders" ? "enemies" : "defenders";
-            audio.playSFX("cursor");
-            renderCodexEntries();
-          } else if (action === "confirm" || action === "back") {
-            closeCatalogModal();
-          }
-          return;
-        }
+      function refreshModalFocus() {
+        document.querySelectorAll(".nav-focus").forEach(el => el.classList.remove("nav-focus"));
 
-        if (!settingsModal.classList.contains("hidden")) {
-          if (action === "up") {
-            state.settingsFocusIndex = (state.settingsFocusIndex - 1 + 6) % 6;
-            audio.playSFX("cursor");
-            updateSettingsModalFocus();
-          } else if (action === "down") {
-            state.settingsFocusIndex = (state.settingsFocusIndex + 1) % 6;
-            audio.playSFX("cursor");
-            updateSettingsModalFocus();
-          } else if (action === "left") {
-            adjustSettingByIndex(state.settingsFocusIndex, -1);
-          } else if (action === "right" || action === "confirm") {
-            adjustSettingByIndex(state.settingsFocusIndex, 1);
-          } else if (action === "back") {
-            closeSettingsModal();
-          }
-          return;
-        }
-
-        if (!endModal.classList.contains("hidden")) {
-          if (action === "confirm") {
-            if (!btnModalNext.classList.contains("hidden")) btnModalNext.click();
-            else resetGame();
-          } else if (action === "back") {
-            returnToMenu();
+        const modalName = getActiveModal();
+        if (modalName) {
+          const items = getFocusableItemsForContext(modalName);
+          if (items.length > 0) {
+            state.modalFocusIdx = ((state.modalFocusIdx % items.length) + items.length) % items.length;
+            items[state.modalFocusIdx].classList.add("nav-focus");
           }
           return;
         }
 
         if (state.screen === "start") {
-          if (action === "left") {
-            state.startFocusIdx = (state.startFocusIdx - 1 + 9) % 9;
-            if (state.startFocusIdx < 4) selectScenario(state.startFocusIdx);
+          const items = getFocusableItemsForContext("start");
+          if (items.length > 0) {
+            state.modalFocusIdx = ((state.modalFocusIdx % items.length) + items.length) % items.length;
+            items[state.modalFocusIdx].classList.add("nav-focus");
+          }
+        } else if (state.screen === "game") {
+          updateHUD();
+          updateDockUI();
+        }
+      }
+
+      function dispatchNavAction(action) {
+        audio.ensureContext();
+        const modalName = getActiveModal();
+
+        // 1. Si hay un modal abierto (incluyendo Aviso de Doncella/Sabia, Perfiles, Aldea, Catálogo, Ajustes, Menú Casilla)
+        if (modalName) {
+          const items = getFocusableItemsForContext(modalName);
+          if (action === "back") {
+            if (modalName === "story") closeStoryModal();
+            else if (modalName === "profiles") closeProfilesModal();
+            else if (modalName === "village") closeVillageModal();
+            else if (modalName === "catalog") closeCatalogModal();
+            else if (modalName === "settings") closeSettingsModal();
+            else if (modalName === "install") closeInstallModal();
+            else if (modalName === "cell-menu") closeCellMenu();
+            else if (modalName === "end") returnToMenu();
+            return;
+          }
+
+          if (items.length === 0) return;
+          if (action === "left" || action === "up") {
+            state.modalFocusIdx = (state.modalFocusIdx - 1 + items.length) % items.length;
             audio.playSFX("cursor");
-            updateStartScreenFocus();
-          } else if (action === "right") {
-            state.startFocusIdx = (state.startFocusIdx + 1) % 9;
-            if (state.startFocusIdx < 4) selectScenario(state.startFocusIdx);
+            refreshModalFocus();
+          } else if (action === "right" || action === "down") {
+            state.modalFocusIdx = (state.modalFocusIdx + 1) % items.length;
             audio.playSFX("cursor");
-            updateStartScreenFocus();
-          } else if (action === "down") {
-            state.startFocusIdx = state.startFocusIdx < 4 ? 4 : 0;
-            audio.playSFX("cursor");
-            updateStartScreenFocus();
-          } else if (action === "up") {
-            state.startFocusIdx = state.startFocusIdx === 4 ? 0 : 4;
-            audio.playSFX("cursor");
-            updateStartScreenFocus();
+            refreshModalFocus();
           } else if (action === "confirm") {
-            if (state.startFocusIdx < 4) {
-              selectScenario(state.startFocusIdx);
-              state.startFocusIdx = 4;
-              updateStartScreenFocus();
-            } else if (state.startFocusIdx === 4) {
-              startGame();
-            } else if (state.startFocusIdx === 5) {
-              openCatalogModal();
-            } else if (state.startFocusIdx === 6) {
-              openSettingsModal();
-            } else if (state.startFocusIdx === 7) {
-              openInstallModal();
-            } else if (state.startFocusIdx === 8) {
-              exportSeparatedProjectZip();
-            }
+            items[state.modalFocusIdx].click();
           }
           return;
         }
 
-        if (!cellActionMenu.classList.contains("hidden")) {
-          const btns = Array.from(cellMenuOptions.querySelectorAll(".cell-menu-btn"));
-          if (action === "up") {
-            cellMenuFocusIdx = (cellMenuFocusIdx - 1 + btns.length) % btns.length;
+        // 2. Pantalla de Inicio (todos los botones navegables con flechas + OK)
+        if (state.screen === "start") {
+          const items = getFocusableItemsForContext("start");
+          if (items.length === 0) return;
+          if (action === "left" || action === "up") {
+            state.modalFocusIdx = (state.modalFocusIdx - 1 + items.length) % items.length;
             audio.playSFX("cursor");
-            updateCellMenuFocus();
-          } else if (action === "down") {
-            cellMenuFocusIdx = (cellMenuFocusIdx + 1) % btns.length;
+            refreshModalFocus();
+          } else if (action === "right" || action === "down") {
+            state.modalFocusIdx = (state.modalFocusIdx + 1) % items.length;
             audio.playSFX("cursor");
-            updateCellMenuFocus();
+            refreshModalFocus();
           } else if (action === "confirm") {
-            if (btns[cellMenuFocusIdx]) btns[cellMenuFocusIdx].click();
-          } else if (action === "back") {
-            closeCellMenu();
+            items[state.modalFocusIdx].click();
           }
           return;
         }
 
+        // 3. Pantalla de Juego (HUD superior <-> Paisaje lógico <-> Barra inferior)
         if (action === "left") {
           audio.playSFX("cursor");
           if (state.navZone === "grid") {
@@ -1922,11 +2409,10 @@ self.addEventListener("fetch", (event) => {
           dispatchNavAction(keyMap[e.key]);
           return;
         }
-        if (state.screen === "game") {
-          if (e.key === "1") { placeTowerAt(state.cursor.c, state.cursor.r, "warrior"); }
-          else if (e.key === "2") { placeTowerAt(state.cursor.c, state.cursor.r, "lempira"); }
-          else if (e.key === "3") { placeTowerAt(state.cursor.c, state.cursor.r, "tower"); }
-          else if (e.key === "w" || e.key === "W") { startNextWave(); }
+        if (state.screen === "game" && !getActiveModal()) {
+          if (e.key === "1") placeTowerAt(state.cursor.c, state.cursor.r, "warrior");
+          else if (e.key === "2") placeTowerAt(state.cursor.c, state.cursor.r, "lempira");
+          else if (e.key === "3") placeTowerAt(state.cursor.c, state.cursor.r, "tower");
         }
       });
 
@@ -1956,43 +2442,112 @@ self.addEventListener("fetch", (event) => {
       }
 
       /* =====================================================================
-         20. EVENTOS DE RATÓN Y TOQUE TÁCTIL
+         CONEXIÓN DE EVENTOS DE BOTONES Y CANVAS
          ===================================================================== */
-      scenarioCards.forEach((card, idx) => {
-        card.addEventListener("click", () => {
-          audio.ensureContext();
+      btnStartGame.addEventListener("click", startGame);
+      btnOpenProfiles.addEventListener("click", openProfilesModal);
+      btnCloseProfiles.addEventListener("click", closeProfilesModal);
+      btnOpenVillage.addEventListener("click", openVillageModal);
+      btnCloseVillage.addEventListener("click", closeVillageModal);
+
+      totemButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
           audio.playSFX("cursor");
-          selectScenario(idx);
+          state.newProfileTotem = btn.dataset.totem;
+          totemButtons.forEach(b => b.classList.toggle("selected", b === btn));
         });
       });
 
-      btnStartGame.addEventListener("click", startGame);
+      diffButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          audio.ensureContext();
+          audio.playSFX("cursor");
+          state.difficulty = btn.dataset.diff;
+          renderStartScreenUI();
+        });
+      });
+
       btnOpenCatalogStart.addEventListener("click", openCatalogModal);
       btnOpenSettingsStart.addEventListener("click", openSettingsModal);
-      btnOpenInstallStart.addEventListener("click", openInstallModal);
-      btnDownloadZipStart.addEventListener("click", exportSeparatedProjectZip);
-
       btnOpenCatalogGame.addEventListener("click", openCatalogModal);
       btnOpenSettingsGame.addEventListener("click", openSettingsModal);
       btnBackMenu.addEventListener("click", returnToMenu);
-      btnWaveAction.addEventListener("click", startNextWave);
-      btnCloseStory.addEventListener("click", () => storyAlert.classList.add("hidden"));
 
+      btnPauseToggle.addEventListener("click", () => {
+        audio.playSFX("cursor");
+        state.paused = !state.paused;
+        updateHUD();
+      });
+
+      btnSpeedToggle.addEventListener("click", () => {
+        audio.playSFX("cursor");
+        state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+        updateHUD();
+      });
+
+      btnStoryOk.addEventListener("click", closeStoryModal);
+
+      toggleTvTextBtn.addEventListener("click", () => {
+        settings.tvLargeText = !settings.tvLargeText;
+        applySettingsToUI();
+        saveSettings();
+        audio.playSFX("cursor");
+      });
+
+      toggleMusicBtn.addEventListener("click", () => {
+        settings.musicEnabled = !settings.musicEnabled;
+        if (settings.musicEnabled) audio.startMusic();
+        applySettingsToUI();
+        saveSettings();
+        audio.playSFX("cursor");
+      });
+
+      volDownBtn.addEventListener("click", () => {
+        settings.musicVolume = Math.max(0, settings.musicVolume - 10);
+        applySettingsToUI();
+        saveSettings();
+        audio.playSFX("cursor");
+      });
+
+      volUpBtn.addEventListener("click", () => {
+        settings.musicVolume = Math.min(100, settings.musicVolume + 10);
+        if (settings.musicVolume > 0 && !settings.musicEnabled) {
+          settings.musicEnabled = true;
+          audio.startMusic();
+        }
+        applySettingsToUI();
+        saveSettings();
+        audio.playSFX("cursor");
+      });
+
+      toggleSfxBtn.addEventListener("click", () => {
+        settings.sfxEnabled = !settings.sfxEnabled;
+        applySettingsToUI();
+        saveSettings();
+        audio.playSFX("cursor");
+      });
+
+      toggleHintsBtn.addEventListener("click", () => {
+        settings.showHints = !settings.showHints;
+        applySettingsToUI();
+        saveSettings();
+        audio.playSFX("cursor");
+      });
+
+      btnDownloadZipSettings.addEventListener("click", exportSeparatedProjectZip);
       btnOpenInstallSettings.addEventListener("click", () => {
         closeSettingsModal();
         openInstallModal();
       });
-      btnDownloadZipSettings.addEventListener("click", exportSeparatedProjectZip);
+      btnCloseSettings.addEventListener("click", closeSettingsModal);
+      btnCloseSettingsX.addEventListener("click", closeSettingsModal);
 
       btnTriggerPwaInstall.addEventListener("click", async () => {
         if (!deferredInstallPrompt) return;
         deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        await deferredInstallPrompt.userChoice.catch(() => null);
         deferredInstallPrompt = null;
         closeInstallModal();
-        if (choice && choice.outcome === "accepted") {
-          showToast("Instalando Guardianes de Cerquín...");
-        }
       });
       btnDismissInstall.addEventListener("click", closeInstallModal);
       btnCloseInstallX.addEventListener("click", closeInstallModal);
@@ -2010,7 +2565,7 @@ self.addEventListener("fetch", (event) => {
           closeCellMenu();
           updateDockUI();
           if (state.armedUnitType) {
-            showToast(`Toca una casilla verde para colocar ${UNIT_SPECS[typeKey].baseName}`);
+            showToast(`Elige dónde colocar a ${UNIT_SPECS[typeKey].baseName}`);
           }
         });
       });
@@ -2021,12 +2576,23 @@ self.addEventListener("fetch", (event) => {
         state.movingTower = state.selectedTower;
         state.selectedTower = null;
         updateDockUI();
-        showToast("Toca una casilla verde libre para mover el defensor");
+        showToast("Toca una zona verde libre para trasladar al defensor");
       });
       btnRemoveTower.addEventListener("click", removeSelectedTower);
       btnCloseUpgrade.addEventListener("click", () => {
         state.selectedTower = null;
         updateDockUI();
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse" && state.armedUnitType) {
+          const rect = canvas.getBoundingClientRect();
+          const c = Math.floor((e.clientX - rect.left) / (rect.width / state.cols));
+          const r = Math.floor((e.clientY - rect.top) / (rect.height / state.rows));
+          if (c >= 0 && c < state.cols && r >= 0 && r < state.rows) {
+            state.cursor = { c, r };
+          }
+        }
       });
 
       canvas.addEventListener("pointerdown", (e) => {
@@ -2052,25 +2618,27 @@ self.addEventListener("fetch", (event) => {
         renderCodexEntries();
       });
       btnCloseCatalog.addEventListener("click", closeCatalogModal);
-      btnCloseSettings.addEventListener("click", closeSettingsModal);
-
-      toggleMusicBtn.addEventListener("click", () => adjustSettingByIndex(0, 1));
-      volDownBtn.addEventListener("click", () => adjustSettingByIndex(1, -1));
-      volUpBtn.addEventListener("click", () => adjustSettingByIndex(1, 1));
-      toggleSfxBtn.addEventListener("click", () => adjustSettingByIndex(2, 1));
-      toggleHintsBtn.addEventListener("click", () => adjustSettingByIndex(3, 1));
 
       btnModalNext.addEventListener("click", () => {
         if (state.selectedScenarioIdx + 1 < SCENARIOS.length) {
-          selectScenario(state.selectedScenarioIdx + 1);
+          state.selectedScenarioIdx += 1;
           resetGame();
         }
       });
       btnModalRetry.addEventListener("click", resetGame);
       btnModalHome.addEventListener("click", returnToMenu);
 
+      function renderStaticMiniIcons() {
+        const cW = document.getElementById("icon-warrior");
+        if (cW) drawCartoonSprite(cW.getContext("2d"), "warrior", 36, 40, 62, { rank: 1 });
+        const cL = document.getElementById("icon-lempira");
+        if (cL) drawCartoonSprite(cL.getContext("2d"), "lempira", 36, 40, 62, { rank: 1 });
+        const cT = document.getElementById("icon-tower");
+        if (cT) drawCartoonSprite(cT.getContext("2d"), "tower", 36, 40, 62, { rank: 1 });
+      }
+
       /* =====================================================================
-         21. BUCLE PRINCIPAL
+         BUCLE PRINCIPAL DE ANIMACIÓN
          ===================================================================== */
       function gameLoop(timestamp) {
         if (!state.lastTimestamp) state.lastTimestamp = timestamp;
@@ -2084,10 +2652,12 @@ self.addEventListener("fetch", (event) => {
         requestAnimationFrame(gameLoop);
       }
 
-      // Inicialización segura
-      setupPWA();
-      loadSavedData();
+      // Inicialización
+      setupTVBackProtection();
+      loadAllStorage();
+      buildOnScreenKeyboard();
       renderStaticMiniIcons();
-      updateStartScreenFocus();
+      renderStartScreenUI();
+      setupPWA();
       requestAnimationFrame(gameLoop);
     })();

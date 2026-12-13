@@ -3,9 +3,6 @@
       "use strict";
       window.CerquinApp = window.CerquinApp || {};
 
-      /* =====================================================================
-         1. SINTETIZADOR DE MÚSICA Y EFECTOS DE SONIDO (WEB AUDIO API)
-         ===================================================================== */
       class LencaAudioEngine {
         constructor() {
           this.ctx = null;
@@ -60,8 +57,7 @@
         scheduleLoop() {
           if (!this.isPlayingMusic || !this.musicEnabled || !this.ctx) return;
           const isFast = window.CerquinApp.isFastSpeed && window.CerquinApp.isFastSpeed();
-          const tempoScale = isFast ? 0.78 : 1.0;
-          const stepDur = 0.28 * tempoScale;
+          const stepDur = 0.28 * (isFast ? 0.78 : 1.0);
 
           while (this.nextNoteTime < this.ctx.currentTime + 0.25) {
             const mFreq = this.melodyNotes[this.stepIndex % this.melodyNotes.length];
@@ -114,6 +110,9 @@
           } else if (kind === "arquebus") {
             this.playNote(110, "sawtooth", now, 0.18, 0.2);
             this.playNote(75, "square", now + 0.03, 0.15, 0.16);
+          } else if (kind === "tunnel") {
+            this.playNote(196, "sine", now, 0.16, 0.12);
+            this.playNote(146.8, "sine", now + 0.08, 0.18, 0.12);
           } else if (kind === "cacao") {
             this.playNote(784, "sine", now, 0.06, 0.09);
             this.playNote(1046.5, "sine", now + 0.05, 0.1, 0.1);
