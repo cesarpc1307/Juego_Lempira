@@ -1,12 +1,8 @@
-/* === MODULE:DATA === */
+/* === MODULE: DATA === */
     (() => {
       "use strict";
-      window.CerquinApp = window.CerquinApp || {};
 
-      /* =====================================================================
-         6 ESCENARIOS HISTÓRICOS + MODO RESISTENCIA INFINITA
-         Incluyen rutas distintas, múltiples entradas y túneles subterráneos
-         ===================================================================== */
+      /* 6 Escenarios históricos del departamento de Lempira + Modo Infinito */
       const SCENARIOS = [
         {
           id: 0,
@@ -15,7 +11,7 @@
           subtitle: "1 camino • Río y puente de madera",
           cols: 14,
           rows: 8,
-          startCacao: 120,
+          startCacao: 145,
           startLives: 12,
           wavesCount: 5,
           isEndless: false,
@@ -35,7 +31,7 @@
           subtitle: "2 entradas • Senderos convergentes",
           cols: 16,
           rows: 9,
-          startCacao: 135,
+          startCacao: 165,
           startLives: 12,
           wavesCount: 6,
           isEndless: false,
@@ -60,7 +56,7 @@
           subtitle: "2 entradas + 1 Túnel de montaña",
           cols: 16,
           rows: 9,
-          startCacao: 150,
+          startCacao: 185,
           startLives: 12,
           wavesCount: 6,
           isEndless: false,
@@ -88,7 +84,7 @@
           subtitle: "2 rutas independientes en sierra",
           cols: 18,
           rows: 10,
-          startCacao: 165,
+          startCacao: 205,
           startLives: 14,
           wavesCount: 7,
           isEndless: false,
@@ -113,7 +109,7 @@
           subtitle: "3 flancos + Túnel subterráneo",
           cols: 18,
           rows: 10,
-          startCacao: 180,
+          startCacao: 225,
           startLives: 14,
           wavesCount: 7,
           isEndless: false,
@@ -146,7 +142,7 @@
           subtitle: "3 entradas + 2 Túneles • Jefe Final",
           cols: 20,
           rows: 11,
-          startCacao: 200,
+          startCacao: 245,
           startLives: 15,
           wavesCount: 8,
           isEndless: false,
@@ -181,7 +177,7 @@
           subtitle: "Oleadas sin fin • Récord de supervivencia",
           cols: 20,
           rows: 11,
-          startCacao: 220,
+          startCacao: 260,
           startLives: 15,
           wavesCount: 999,
           isEndless: true,
@@ -204,37 +200,35 @@
         }
       ];
 
-      /* =====================================================================
-         MEJORAS PERMANENTES DE LA ALDEA LENCA (COMPRADAS CON CACAO DORADO)
-         ===================================================================== */
+      /* Mejoras permanentes de la Aldea Lenca */
       const VILLAGE_UPGRADES = [
         {
-          id: "cacaoHarvest",
-          name: "Cosecha de Cacao",
-          desc: "Inicia cada batalla con +30 semillas de cacao extra por nivel.",
-          maxLevel: 3,
-          costs: [40, 80, 130]
+          id: "cacaoReserve",
+          name: "Granero de Cacao",
+          maxLevel: 4,
+          costPerLevel: 25,
+          desc: "+25 semillas de cacao iniciales en cada misión."
         },
         {
-          id: "oakShields",
-          name: "Escudos de Roble Lenca",
-          desc: "Aumenta +20% la resistencia de tus guerreros ante arcabuces.",
-          maxLevel: 3,
-          costs: [45, 90, 140]
+          id: "stoneWall",
+          name: "Murallas de Cerquín",
+          maxLevel: 4,
+          costPerLevel: 30,
+          desc: "+2 escudos extra de resistencia en el Peñón."
+        },
+        {
+          id: "lencaTraining",
+          name: "Entrenamiento de Guerreros",
+          maxLevel: 4,
+          costPerLevel: 35,
+          desc: "+15% de vida y daño para todos los guerreros lencas."
         },
         {
           id: "hawkFeathers",
-          name: "Plumas de Quetzal y Águila",
-          desc: "Aumenta +12% el alcance y daño de Lempira y los Capitanes.",
+          name: "Plumas del Señor de la Sierra",
           maxLevel: 3,
-          costs: [50, 100, 150]
-        },
-        {
-          id: "penonWall",
-          name: "Muralla del Peñón",
-          desc: "Añade +2 escudos adicionales a la fortaleza al iniciar.",
-          maxLevel: 3,
-          costs: [45, 85, 135]
+          costPerLevel: 40,
+          desc: "+12% de alcance y cadencia para Lempira."
         }
       ];
 
@@ -244,7 +238,7 @@
         warrior: {
           id: "warrior",
           baseName: "Guerrero Lenca",
-          cost: 30,
+          cost: 15,
           ranks: [
             {
               rank: 1,
@@ -255,7 +249,7 @@
               fireInterval: 0.76,
               projSpeed: 10.5,
               projKind: "stone",
-              upgradeCost: 50
+              upgradeCost: 35
             },
             {
               rank: 2,
@@ -266,17 +260,135 @@
               fireInterval: 0.66,
               projSpeed: 12.5,
               projKind: "arrow",
-              upgradeCost: 85
+              upgradeCost: 65
             },
             {
               rank: 3,
               title: "Capitán Aliado",
               maxHp: 185,
               range: 3.6,
-              damage: 52,
-              fireInterval: 0.56,
+              damage: 54,
+              fireInterval: 0.55,
               projSpeed: 14.0,
               projKind: "captain_arrow",
+              upgradeCost: null
+            }
+          ]
+        },
+        planter: {
+          id: "planter",
+          baseName: "Sembrador de Cacao",
+          cost: 40,
+          ranks: [
+            {
+              rank: 1,
+              title: "Sembrador de Cacao",
+              maxHp: 68,
+              range: 1.4,
+              damage: 0,
+              harvestAmount: 18,
+              harvestInterval: 8.2,
+              fireInterval: 8.2,
+              upgradeCost: 45
+            },
+            {
+              rank: 2,
+              title: "Maestro Cacaotero",
+              maxHp: 120,
+              range: 1.6,
+              damage: 0,
+              harvestAmount: 30,
+              harvestInterval: 6.4,
+              fireInterval: 6.4,
+              upgradeCost: null
+            }
+          ]
+        },
+        mist: {
+          id: "mist",
+          baseName: "Sabia de la Niebla",
+          cost: 65,
+          ranks: [
+            {
+              rank: 1,
+              title: "Sabia de la Niebla",
+              maxHp: 95,
+              range: 2.55,
+              damage: 7,
+              slowFactor: 0.55,
+              fireInterval: 0.85,
+              upgradeCost: 60
+            },
+            {
+              rank: 2,
+              title: "Gran Sabia de Celaque",
+              maxHp: 150,
+              range: 3.15,
+              damage: 14,
+              slowFactor: 0.42,
+              fireInterval: 0.72,
+              upgradeCost: null
+            }
+          ]
+        },
+        wheel: {
+          id: "wheel",
+          baseName: "Rueda de Flechas",
+          cost: 75,
+          ranks: [
+            {
+              rank: 1,
+              title: "Rueda de Flechas",
+              maxHp: 140,
+              range: 2.15,
+              damage: 18,
+              radialCount: 8,
+              fireInterval: 1.15,
+              projSpeed: 11.5,
+              projKind: "arrow",
+              upgradeCost: 65
+            },
+            {
+              rank: 2,
+              title: "Rueda de Doble Corona",
+              maxHp: 210,
+              range: 2.55,
+              damage: 30,
+              radialCount: 12,
+              fireInterval: 0.92,
+              projSpeed: 13.0,
+              projKind: "captain_arrow",
+              upgradeCost: null
+            }
+          ]
+        },
+        catapult: {
+          id: "catapult",
+          baseName: "Lanzarrocas",
+          cost: 85,
+          ranks: [
+            {
+              rank: 1,
+              title: "Lanzarrocas de Barranco",
+              maxHp: 165,
+              range: 3.3,
+              damage: 34,
+              splashRadius: 1.18,
+              fireInterval: 1.65,
+              projSpeed: 8.8,
+              projKind: "boulder",
+              upgradeCost: 75
+            },
+            {
+              rank: 2,
+              title: "Catapulta de Peñascos",
+              maxHp: 250,
+              range: 3.85,
+              damage: 58,
+              splashRadius: 1.48,
+              fireInterval: 1.4,
+              projSpeed: 9.8,
+              projKind: "boulder",
               upgradeCost: null
             }
           ]
@@ -291,19 +403,19 @@
               title: "Lempira",
               maxHp: 175,
               range: 3.7,
-              damage: 45,
-              fireInterval: 0.96,
+              damage: 46,
+              fireInterval: 0.95,
               projSpeed: 14.5,
               projKind: "lempira_arrow",
-              upgradeCost: 95
+              upgradeCost: 90
             },
             {
               rank: 2,
               title: "Lempira • Señor de la Sierra",
               maxHp: 290,
               range: 4.4,
-              damage: 76,
-              fireInterval: 0.78,
+              damage: 78,
+              fireInterval: 0.76,
               projSpeed: 16.0,
               projKind: "lempira_arrow",
               upgradeCost: null
@@ -320,20 +432,20 @@
               title: "Atalaya de Vigía",
               maxHp: 240,
               range: 3.45,
-              damage: 34,
-              cavalryMultiplier: 2.1,
+              damage: 35,
+              cavalryMultiplier: 2.15,
               fireInterval: 1.05,
               projSpeed: 13.0,
               projKind: "spear",
-              upgradeCost: 100
+              upgradeCost: 95
             },
             {
               rank: 2,
               title: "Atalaya Fortificada",
               maxHp: 380,
               range: 4.15,
-              damage: 58,
-              cavalryMultiplier: 2.35,
+              damage: 60,
+              cavalryMultiplier: 2.4,
               fireInterval: 0.88,
               projSpeed: 14.5,
               projKind: "spear",
@@ -343,15 +455,41 @@
         }
       };
 
-      /* Enemigos más resistentes y tácticos para un reto justo */
+      const POWER_SPECS = {
+        wasps: {
+          id: "wasps",
+          name: "Enjambre de Avispas",
+          cost: 0,
+          cooldown: 22,
+          radius: 1.45,
+          duration: 5.2
+        },
+        fire: {
+          id: "fire",
+          name: "Lluvia de Fuego Ocote",
+          cost: 35,
+          cooldown: 26,
+          radius: 1.5,
+          duration: 4.6
+        },
+        ambush: {
+          id: "ambush",
+          name: "Emboscada en el Camino",
+          cost: 0,
+          cooldown: 28,
+          radius: 1.15,
+          duration: 14.0
+        }
+      };
+
       const ENEMY_SPECS = {
         footman: {
           id: "footman",
           name: "Tropa Española a Pie",
           baseHp: 82,
           speed: 1.18,
-          reward: 10,
-          stoneArmor: 0.75, // Resiste un poco las piedras básicas de Rango 1
+          reward: 14,
+          stoneArmor: 0.75,
           isCavalry: false
         },
         cavalry: {
@@ -359,7 +497,7 @@
           name: "Soldado a Caballo",
           baseHp: 135,
           speed: 2.05,
-          reward: 15,
+          reward: 20,
           stoneArmor: 0.85,
           isCavalry: true
         },
@@ -368,19 +506,19 @@
           name: "El Arcabucero",
           baseHp: 118,
           speed: 0.94,
-          reward: 16,
+          reward: 22,
           stoneArmor: 1.0,
           isCavalry: false,
           attackRange: 2.45,
-          attackDamage: 32,
-          attackCooldown: 2.3
+          attackDamage: 30,
+          attackCooldown: 2.35
         },
         emissary: {
           id: "emissary",
           name: "El Emisario",
           baseHp: 120,
           speed: 1.32,
-          reward: 14,
+          reward: 19,
           stoneArmor: 1.0,
           isCavalry: false,
           distractRadius: 2.35
@@ -390,82 +528,82 @@
           name: "Alonso de Cáceres",
           baseHp: 640,
           speed: 0.92,
-          reward: 45,
+          reward: 65,
           stoneArmor: 0.7,
           isCavalry: true
         }
       };
 
-      function generateSingleWave(scenarioIdx, waveNum, diffMultiplier, hasTunnels, pathsCount) {
-        const scale = (1 + scenarioIdx * 0.22 + waveNum * 0.14) * diffMultiplier;
-        let story = null;
-
-        if (waveNum === 1 && pathsCount > 1) {
-          story = {
-            speaker: "La Doncella de la Sierra",
-            avatar: "maiden",
-            text: `¡Lempira, alerta! Las tropas enemigas avanzan por ${pathsCount} caminos distintos hacia nuestra fortaleza. ¡Vigila todos los flancos!`
-          };
-        } else if (waveNum === 2) {
-          story = {
-            speaker: "La Doncella de la Sierra",
-            avatar: "maiden",
-            text: "¡Lempira, algunas tropas a caballo vienen galopando! Construye Atalayas de Vigía en los cruces para detener su avance."
-          };
-        } else if (waveNum === 3) {
-          story = {
-            speaker: "La Sabia de la Montaña",
-            avatar: "wise",
-            text: hasTunnels
-              ? "¡Cuidado, Lempira! Un Emisario y varios Arcabuceros usan los túneles ocultos de la montaña. ¡Sube de rango a tus guerreros!"
-              : "¡Atención, Lempira! Viene un Emisario con falsa bandera de paz junto a Arcabuceros que atacan a tus guerreros débiles. ¡Mejóralos!"
-          };
-        } else if (waveNum === 5) {
-          story = {
-            speaker: "La Doncella de la Sierra",
-            avatar: "maiden",
-            text: "¡El comandante Alonso de Cáceres dirige la ofensiva! Reúne a Colohel, Agaltel, Copán Galel y Cicumba para resistir."
-          };
-        }
-
+      function generateSingleWave(scenarioId, waveIdx, diffMult = 1.0) {
+        const w = waveIdx + 1;
+        const scale = (1 + scenarioId * 0.22 + waveIdx * 0.16) * diffMult;
         const groups = [];
-        if (waveNum === 1) {
-          groups.push({ type: "footman", count: 7 + scenarioIdx, interval: 1.15, scale });
-        } else if (waveNum === 2) {
-          groups.push({ type: "footman", count: 6, interval: 1.0, scale });
-          groups.push({ type: "cavalry", count: 4 + scenarioIdx, interval: 1.35, scale });
-        } else if (waveNum === 3) {
-          groups.push({ type: "emissary", count: 2, interval: 1.6, scale });
-          groups.push({ type: "arquebusier", count: 4 + Math.floor(scenarioIdx / 2), interval: 1.45, scale });
-          groups.push({ type: "footman", count: 5, interval: 0.95, scale });
-        } else if (waveNum === 4) {
-          groups.push({ type: "cavalry", count: 5 + scenarioIdx, interval: 1.15, scale });
-          groups.push({ type: "arquebusier", count: 4, interval: 1.35, scale });
-        } else if (waveNum === 5) {
-          groups.push({ type: "footman", count: 7, interval: 0.9, scale });
-          groups.push({ type: "cavalry", count: 4, interval: 1.2, scale });
-          groups.push({ type: "caceres", count: 1, interval: 2.0, scale });
-        } else {
-          groups.push({ type: "emissary", count: 3, interval: 1.3, scale });
-          groups.push({ type: "arquebusier", count: 5, interval: 1.2, scale });
-          groups.push({ type: "cavalry", count: 6, interval: 1.05, scale });
-          if (waveNum >= 7) {
-            groups.push({ type: "caceres", count: 1 + Math.floor(waveNum / 7), interval: 2.4, scale });
-          }
+
+        groups.push({
+          type: "footman",
+          count: 5 + w + Math.floor(scenarioId * 0.8),
+          interval: Math.max(0.75, 1.25 - waveIdx * 0.06),
+          hp: Math.round(ENEMY_SPECS.footman.baseHp * scale),
+          speed: ENEMY_SPECS.footman.speed * (1 + waveIdx * 0.02),
+          reward: ENEMY_SPECS.footman.reward
+        });
+
+        if (w >= 2 || scenarioId >= 1) {
+          groups.push({
+            type: "cavalry",
+            count: 2 + Math.floor(w * 0.75) + Math.floor(scenarioId * 0.5),
+            interval: Math.max(1.05, 1.65 - waveIdx * 0.06),
+            hp: Math.round(ENEMY_SPECS.cavalry.baseHp * scale),
+            speed: ENEMY_SPECS.cavalry.speed,
+            reward: ENEMY_SPECS.cavalry.reward
+          });
         }
 
-        return { waveNum, story, groups };
+        if (w >= 3 || scenarioId >= 1) {
+          groups.push({
+            type: "arquebusier",
+            count: 1 + Math.floor(w * 0.55) + Math.floor(scenarioId * 0.4),
+            interval: 1.75,
+            hp: Math.round(ENEMY_SPECS.arquebusier.baseHp * scale),
+            speed: ENEMY_SPECS.arquebusier.speed,
+            reward: ENEMY_SPECS.arquebusier.reward
+          });
+        }
+
+        if (w >= 4 || scenarioId >= 2) {
+          groups.push({
+            type: "emissary",
+            count: 1 + Math.floor(w * 0.35),
+            interval: 2.1,
+            hp: Math.round(ENEMY_SPECS.emissary.baseHp * scale),
+            speed: ENEMY_SPECS.emissary.speed,
+            reward: ENEMY_SPECS.emissary.reward
+          });
+        }
+
+        const scenario = SCENARIOS[scenarioId];
+        if ((scenario && !scenario.isEndless && w === scenario.wavesCount) || (scenario && scenario.isEndless && w % 5 === 0)) {
+          groups.push({
+            type: "caceres",
+            count: scenario && scenario.isEndless ? Math.max(1, Math.floor(w / 5)) : 1,
+            interval: 3.0,
+            hp: Math.round(ENEMY_SPECS.caceres.baseHp * (1 + scenarioId * 0.25) * diffMult),
+            speed: ENEMY_SPECS.caceres.speed,
+            reward: ENEMY_SPECS.caceres.reward
+          });
+        }
+
+        return groups;
       }
 
-      function buildWavesForScenario(scenario, diffMultiplier) {
-        if (scenario.isEndless) {
-          return [generateSingleWave(scenario.id, 1, diffMultiplier, scenario.tunnels.length > 0, scenario.paths.length)];
+      function buildWavesForScenario(scenarioId, diffMult = 1.0) {
+        const scenario = SCENARIOS[scenarioId];
+        const count = scenario.isEndless ? 10 : scenario.wavesCount;
+        const waves = [];
+        for (let i = 0; i < count; i++) {
+          waves.push(generateSingleWave(scenarioId, i, diffMult));
         }
-        const list = [];
-        for (let w = 1; w <= scenario.wavesCount; w++) {
-          list.push(generateSingleWave(scenario.id, w, diffMultiplier, scenario.tunnels.length > 0, scenario.paths.length));
-        }
-        return list;
+        return waves;
       }
 
       const CODEX_DEFENDERS = [
@@ -473,43 +611,57 @@
           kind: "warrior",
           rank: 1,
           name: "Guerrero Lenca (Rango 1)",
-          cost: "30 Cacao",
-          desc: "Hondero ágil y económico. Es frágil ante disparos de arcabuz y sus piedras hacen menos daño a armaduras pesadas hasta subir de rango."
+          cost: "15 Cacao",
+          desc: "Muy económico para desplegar varios rápido. Al sobrevivir y subir de rango se convierte en Arquero y luego en Capitán (Colohel, Agaltel, Copán Galel o Cicumba)."
         },
         {
-          kind: "warrior",
-          rank: 2,
-          name: "Arquero de Cerquín (Rango 2)",
-          cost: "+50 Cacao (Mejora)",
-          desc: "Evolución del Guerrero Lenca con arco de madera, mayor alcance y doble resistencia."
+          kind: "planter",
+          rank: 1,
+          name: "Sembrador de Cacao",
+          cost: "40 Cacao (+45 Nv.2)",
+          desc: "Cultiva cacao en las laderas y cosecha +18 semillas cada pocos segundos para financiar todo tu ejército."
         },
         {
-          kind: "warrior",
-          rank: 3,
-          name: "Capitanes: Colohel, Agaltel, Copán Galel y Cicumba",
-          cost: "+85 Cacao (Rango 3)",
-          desc: "Líderes históricos aliados que entran al campo con armadura ceremonial, escudo lenca y flechas de gran poder."
+          kind: "mist",
+          rank: 1,
+          name: "Sabia de la Niebla",
+          cost: "65 Cacao (+60 Nv.2)",
+          desc: "Invoca la bruma fría de Celaque a su alrededor, ralentizando a la mitad a caballos y tropas que entren en su círculo."
+        },
+        {
+          kind: "wheel",
+          rank: 1,
+          name: "Rueda de Flechas",
+          cost: "75 Cacao (+65 Nv.2)",
+          desc: "Ingenio giratorio de madera que dispara 8 flechas en todas direcciones a la vez. Devastador en curvas y cruces."
+        },
+        {
+          kind: "catapult",
+          rank: 1,
+          name: "Lanzarrocas de Barranco",
+          cost: "85 Cacao (+75 Nv.2)",
+          desc: "Arroja peñascos pesados que aplastan grupos enteros de soldados con daño en área."
         },
         {
           kind: "lempira",
           rank: 1,
           name: "Lempira • Señor de la Sierra",
-          cost: "90 Cacao (+95 Nv.2)",
+          cost: "90 Cacao (+90 Nv.2)",
           desc: "Héroe máximo de los pueblos lencas. Su arco largo alcanza grandes distancias con enorme precisión."
         },
         {
           kind: "tower",
           rank: 1,
           name: "Atalaya de Vigía Lenca",
-          cost: "100 Cacao (+100 Nv.2)",
-          desc: "Torre elevada de troncos y piedra. Sus lanzas infligen más del DOBLE DE DAÑO contra Soldados a Caballo."
+          cost: "100 Cacao (+95 Nv.2)",
+          desc: "Torre elevada cuyas lanzas infligen más del DOBLE DE DAÑO contra Soldados a Caballo."
         },
         {
           kind: "maiden",
           rank: 1,
-          name: "La Doncella y La Sabia",
-          cost: "Apoyo de la Sierra",
-          desc: "Mensajeras y sabias que advierten a Lempira de emboscadas en los túneles y curan a los guerreros heridos."
+          name: "Poderes: Avispas, Fuego Ocote y Emboscada",
+          cost: "Botones Q / E / R",
+          desc: "Lanza panales de avispas que espantan caballos, flechas encendidas con ocote o guerreros emboscados sobre el camino."
         }
       ];
 
@@ -518,44 +670,46 @@
           kind: "footman",
           rank: 1,
           name: "Tropa Española a Pie",
-          cost: "Armadura Ligera",
-          desc: "Soldados con casco morrión y pica. Resisten parcialmente las piedras básicas de Rango 1."
+          cost: "Resistencia Media",
+          desc: "Infantería con coraza y casco morrión. Sus armaduras resisten parcialmente las piedras básicas; usa Arqueros o Ruedas de Flechas."
         },
         {
           kind: "cavalry",
           rank: 1,
           name: "Soldado a Caballo",
-          cost: "Caballería Veloz",
-          desc: "Galopa rápido por los senderos. Las Atalayas de Vigía son su mayor debilidad."
+          cost: "Alta Velocidad",
+          desc: "Caballería veloz que cruza rápido el valle. Vulnerable ante las Atalayas de Vigía (2× daño), la Sabia de la Niebla y las Avispas."
         },
         {
           kind: "arquebusier",
           rank: 1,
           name: "El Arcabucero",
-          cost: "Fuego de Arcabuz",
-          desc: "Dispara humo y plomo contra los guerreros lencas cercanos, pudiendo derrotar a los de Rango 1."
+          cost: "Ataque a Distancia",
+          desc: "Dispara su arcabuz contra tus defensores más cercanos, derrotando rápido a los Guerreros de Rango 1 sin apoyo."
         },
         {
           kind: "emissary",
           rank: 1,
           name: "El Emisario",
-          cost: "Engaño de Tregua",
-          desc: "Porta un estandarte que distrae y reduce la velocidad de ataque de los defensores cercanos."
+          cost: "Engaño Táctico",
+          desc: "Avanza con falso pergamino de tregua que distrae a los defensores cercanos, reduciendo su velocidad de ataque."
         },
         {
           kind: "caceres",
           rank: 1,
-          name: "Alonso de Cáceres",
-          cost: "Comandante Jefe",
-          desc: "Líder a caballo con coraza dorada y gran resistencia que encabeza los asaltos principales."
+          name: "Alonso de Cáceres (Comandante)",
+          cost: "Jefe de Asalto",
+          desc: "Comandante a caballo con armadura dorada y gran resistencia. Combina Atalayas, Lanzarrocas y a Lempira para detenerlo."
         }
       ];
 
+      window.CerquinApp = window.CerquinApp || {};
       Object.assign(window.CerquinApp, {
         SCENARIOS,
         VILLAGE_UPGRADES,
         ALLIED_CAPTAINS,
         UNIT_SPECS,
+        POWER_SPECS,
         ENEMY_SPECS,
         generateSingleWave,
         buildWavesForScenario,

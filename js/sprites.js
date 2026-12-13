@@ -1,120 +1,60 @@
-/* === MODULE:SPRITES === */
+/* === MODULE: SPRITES === */
     (() => {
       "use strict";
-      window.CerquinApp = window.CerquinApp || {};
 
-      function drawAppEmblem(cctx, size) {
-        cctx.save();
-        const grad = cctx.createLinearGradient(0, 0, size, size);
-        grad.addColorStop(0, "#4b7a44");
-        grad.addColorStop(1, "#1f371d");
-        cctx.fillStyle = grad;
-        cctx.fillRect(0, 0, size, size);
-
-        cctx.strokeStyle = "#f5b82e";
-        cctx.lineWidth = Math.max(4, size * 0.045);
-        cctx.strokeRect(cctx.lineWidth * 0.5, cctx.lineWidth * 0.5, size - cctx.lineWidth, size - cctx.lineWidth);
-
-        cctx.fillStyle = "rgba(255, 217, 90, 0.28)";
-        cctx.beginPath();
-        cctx.arc(size * 0.5, size * 0.44, size * 0.3, 0, Math.PI * 2);
-        cctx.fill();
-
-        cctx.fillStyle = "#d9a45b";
-        cctx.strokeStyle = "#2c1e12";
-        cctx.lineWidth = Math.max(3, size * 0.03);
-        cctx.lineJoin = "round";
-        cctx.beginPath();
-        cctx.moveTo(size * 0.12, size * 0.82);
-        cctx.lineTo(size * 0.31, size * 0.34);
-        cctx.lineTo(size * 0.48, size * 0.52);
-        cctx.lineTo(size * 0.66, size * 0.24);
-        cctx.lineTo(size * 0.88, size * 0.82);
-        cctx.closePath();
-        cctx.fill();
-        cctx.stroke();
-
-        cctx.strokeStyle = "#ffd95a";
-        cctx.lineWidth = Math.max(3, size * 0.035);
-        cctx.lineCap = "round";
-        cctx.beginPath();
-        cctx.moveTo(size * 0.22, size * 0.22);
-        cctx.lineTo(size * 0.78, size * 0.78);
-        cctx.moveTo(size * 0.78, size * 0.22);
-        cctx.lineTo(size * 0.22, size * 0.78);
-        cctx.stroke();
-        cctx.restore();
-      }
-
-      /* =====================================================================
-         DIBUJANTE VECTORIAL DETALLADO Y REALISTA DE PERSONAJES Y TROPAS
-         ===================================================================== */
-      function drawCartoonSprite(cctx, kind, cx, cy, size, options = {}) {
-        const rank = options.rank || 1;
-        const phase = options.phase || 0;
-        const aimAngle = options.aimAngle || 0;
-        const hitFlash = options.hitFlash || 0;
+      function drawCharacterSprite(cctx, kind, x, y, size, opts = {}) {
+        const phase = opts.phase || 0;
+        const rank = opts.rank || 1;
+        const hitFlash = opts.hitFlash || 0;
+        const aimAngle = opts.aimAngle || 0;
 
         cctx.save();
-        cctx.translate(cx, cy);
+        cctx.translate(x, y);
 
-        // Sombra realista proyectada en el terreno
-        cctx.fillStyle = "rgba(18, 26, 15, 0.32)";
+        // Sombra realista en tierra
+        cctx.fillStyle = "rgba(0, 0, 0, 0.28)";
         cctx.beginPath();
-        cctx.ellipse(0, size * 0.36, size * 0.3, size * 0.11, 0, 0, Math.PI * 2);
+        cctx.ellipse(0, size * 0.35, size * 0.28, size * 0.095, 0, 0, Math.PI * 2);
         cctx.fill();
 
         /* ---------- ATALAYA DE VIGÍA LENCA ---------- */
         if (kind === "tower") {
-          const isLv2 = rank >= 2;
-          // Base de piedra tallada
-          cctx.fillStyle = "#7a7267";
+          const w = size * 0.56;
+          const h = size * 0.72;
+          cctx.fillStyle = "#5c3a21";
           cctx.strokeStyle = "#26180d";
           cctx.lineWidth = 2;
           cctx.beginPath();
-          cctx.moveTo(-size * 0.28, size * 0.36);
-          cctx.lineTo(-size * 0.23, size * 0.16);
-          cctx.lineTo(size * 0.23, size * 0.16);
-          cctx.lineTo(size * 0.28, size * 0.36);
+          cctx.moveTo(-w * 0.42, size * 0.34);
+          cctx.lineTo(-w * 0.28, -h * 0.34);
+          cctx.lineTo(w * 0.28, -h * 0.34);
+          cctx.lineTo(w * 0.42, size * 0.34);
           cctx.closePath();
           cctx.fill();
           cctx.stroke();
 
-          // Estructura de troncos amarrados
-          cctx.fillStyle = isLv2 ? "#7d542d" : "#966436";
+          // Travesaños de madera
           cctx.beginPath();
-          cctx.moveTo(-size * 0.21, size * 0.16);
-          cctx.lineTo(-size * 0.15, -size * 0.14);
-          cctx.lineTo(size * 0.15, -size * 0.14);
-          cctx.lineTo(size * 0.21, size * 0.16);
-          cctx.closePath();
-          cctx.fill();
-          cctx.stroke();
-
-          // Vigas cruzadas de refuerzo
-          cctx.strokeStyle = "#3e240e";
-          cctx.lineWidth = 2.2;
-          cctx.beginPath();
-          cctx.moveTo(-size * 0.19, size * 0.14);
-          cctx.lineTo(size * 0.15, -size * 0.12);
-          cctx.moveTo(size * 0.19, size * 0.14);
-          cctx.lineTo(-size * 0.15, -size * 0.12);
+          cctx.moveTo(-w * 0.34, size * 0.06);
+          cctx.lineTo(w * 0.34, size * 0.06);
+          cctx.moveTo(-w * 0.3, -size * 0.14);
+          cctx.lineTo(w * 0.3, -size * 0.14);
           cctx.stroke();
 
           // Plataforma superior
-          cctx.fillStyle = isLv2 ? "#f5b82e" : "#c48445";
-          cctx.fillRect(-size * 0.25, -size * 0.2, size * 0.5, size * 0.08);
-          cctx.strokeRect(-size * 0.25, -size * 0.2, size * 0.5, size * 0.08);
+          cctx.fillStyle = rank >= 2 ? "#f5b82e" : "#8c5828";
+          cctx.fillRect(-w * 0.44, -h * 0.44, w * 0.88, size * 0.13);
+          cctx.strokeRect(-w * 0.44, -h * 0.44, w * 0.88, size * 0.13);
 
           // Vigía lenca arriba
-          cctx.fillStyle = "#c8865b";
+          cctx.fillStyle = "#d4956a";
           cctx.beginPath();
-          cctx.arc(0, -size * 0.3, size * 0.1, 0, Math.PI * 2);
+          cctx.arc(0, -h * 0.57, size * 0.11, 0, Math.PI * 2);
           cctx.fill();
           cctx.stroke();
 
-          cctx.fillStyle = "#c4512b";
-          cctx.fillRect(-size * 0.1, -size * 0.34, size * 0.2, size * 0.04);
+          cctx.fillStyle = "#c85a32";
+          cctx.fillRect(-size * 0.11, -h * 0.63, size * 0.22, size * 0.04);
 
           // Lanza apuntando al objetivo
           cctx.save();
@@ -139,134 +79,261 @@
           return;
         }
 
+        /* ---------- SEMBRADOR DE CACAO ---------- */
+        if (kind === "planter") {
+          cctx.strokeStyle = "#26180d";
+          cctx.lineWidth = 1.9;
+
+          // Pequeño árbol de cacao con mazorcas doradas al lado
+          cctx.fillStyle = "#5c3a21";
+          cctx.fillRect(size * 0.14, size * 0.04, size * 0.06, size * 0.28);
+          cctx.fillStyle = rank >= 2 ? "#2b9348" : "#4f8c48";
+          cctx.beginPath();
+          cctx.arc(size * 0.17, -size * 0.04, size * 0.16, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          // Mazorcas de cacao colgando
+          cctx.fillStyle = "#f5b82e";
+          cctx.beginPath();
+          cctx.ellipse(size * 0.12, size * 0.03, size * 0.035, size * 0.055, 0.2, 0, Math.PI * 2);
+          cctx.ellipse(size * 0.22, size * 0.01, size * 0.035, size * 0.055, -0.2, 0, Math.PI * 2);
+          cctx.fill();
+
+          // Sembrador lenca
+          cctx.fillStyle = "#3f7d3a";
+          cctx.beginPath();
+          cctx.roundRect(-size * 0.24, -size * 0.02, size * 0.28, size * 0.32, 5);
+          cctx.fill();
+          cctx.stroke();
+
+          cctx.fillStyle = "#d4956a";
+          cctx.beginPath();
+          cctx.arc(-size * 0.1, -size * 0.14, size * 0.12, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          // Sombrero de palma tejida
+          cctx.fillStyle = "#e8c574";
+          cctx.beginPath();
+          cctx.ellipse(-size * 0.1, -size * 0.22, size * 0.2, size * 0.05, 0, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          cctx.restore();
+          return;
+        }
+
+        /* ---------- SABIA DE LA NIEBLA DE CELAQUE ---------- */
+        if (kind === "mist") {
+          cctx.strokeStyle = "#26180d";
+          cctx.lineWidth = 1.9;
+
+          cctx.fillStyle = rank >= 2 ? "#3c096c" : "#5a189a";
+          cctx.beginPath();
+          cctx.moveTo(-size * 0.19, size * 0.33);
+          cctx.lineTo(-size * 0.11, -size * 0.04);
+          cctx.lineTo(size * 0.11, -size * 0.04);
+          cctx.lineTo(size * 0.19, size * 0.33);
+          cctx.closePath();
+          cctx.fill();
+          cctx.stroke();
+
+          // Báculo con cristal de niebla brillante
+          cctx.strokeStyle = "#6b3811";
+          cctx.lineWidth = 3;
+          cctx.beginPath();
+          cctx.moveTo(size * 0.2, size * 0.33);
+          cctx.lineTo(size * 0.2, -size * 0.26);
+          cctx.stroke();
+
+          cctx.fillStyle = "#90e0ef";
+          cctx.beginPath();
+          cctx.arc(size * 0.2, -size * 0.28, size * 0.075, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          cctx.fillStyle = "#d4956a";
+          cctx.beginPath();
+          cctx.arc(-size * 0.02, -size * 0.16, size * 0.13, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          cctx.fillStyle = "#90e0ef";
+          cctx.fillRect(-size * 0.15, -size * 0.23, size * 0.26, size * 0.045);
+
+          cctx.restore();
+          return;
+        }
+
+        /* ---------- RUEDA DE FLECHAS (BALLESTA ROTATORIA) ---------- */
+        if (kind === "wheel") {
+          cctx.save();
+          cctx.rotate(aimAngle);
+          cctx.strokeStyle = "#26180d";
+          cctx.lineWidth = 2;
+
+          cctx.fillStyle = rank >= 2 ? "#d97724" : "#8c5327";
+          cctx.beginPath();
+          cctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          cctx.fillStyle = "#4d2e16";
+          cctx.beginPath();
+          cctx.arc(0, 0, size * 0.13, 0, Math.PI * 2);
+          cctx.fill();
+
+          const count = rank >= 2 ? 12 : 8;
+          for (let i = 0; i < count; i++) {
+            const a = (Math.PI * 2 * i) / count;
+            cctx.strokeStyle = "#ffd95a";
+            cctx.lineWidth = 2.2;
+            cctx.beginPath();
+            cctx.moveTo(Math.cos(a) * size * 0.14, Math.sin(a) * size * 0.14);
+            cctx.lineTo(Math.cos(a) * size * 0.38, Math.sin(a) * size * 0.38);
+            cctx.stroke();
+          }
+          cctx.restore();
+          cctx.restore();
+          return;
+        }
+
+        /* ---------- LANZARROCAS DE BARRANCO ---------- */
+        if (kind === "catapult") {
+          cctx.strokeStyle = "#26180d";
+          cctx.lineWidth = 2;
+
+          cctx.fillStyle = "#7a4419";
+          cctx.fillRect(-size * 0.28, size * 0.08, size * 0.56, size * 0.14);
+          cctx.strokeRect(-size * 0.28, size * 0.08, size * 0.56, size * 0.14);
+
+          cctx.fillStyle = "#3d2511";
+          cctx.beginPath();
+          cctx.arc(-size * 0.18, size * 0.24, size * 0.09, 0, Math.PI * 2);
+          cctx.arc(size * 0.18, size * 0.24, size * 0.09, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+
+          cctx.save();
+          cctx.rotate(aimAngle * 0.35 - 0.45);
+          cctx.fillStyle = rank >= 2 ? "#f5b82e" : "#9c6436";
+          cctx.fillRect(-size * 0.05, -size * 0.32, size * 0.1, size * 0.42);
+          cctx.strokeRect(-size * 0.05, -size * 0.32, size * 0.1, size * 0.42);
+
+          cctx.fillStyle = "#8d99ae";
+          cctx.beginPath();
+          cctx.arc(0, -size * 0.33, size * 0.13, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.stroke();
+          cctx.restore();
+
+          cctx.restore();
+          return;
+        }
+
         /* ---------- GUERREROS LENCAS, CAPITANES Y LEMPIRA ---------- */
         if (kind === "warrior" || kind === "lempira") {
           const isLempira = kind === "lempira";
-          const skinGrad = cctx.createLinearGradient(-size * 0.1, -size * 0.25, size * 0.1, size * 0.1);
-          skinGrad.addColorStop(0, "#d69467");
-          skinGrad.addColorStop(1, "#ad6d44");
+          const effectiveRank = isLempira ? rank + 2 : rank;
 
           cctx.strokeStyle = "#26180d";
           cctx.lineWidth = 1.9;
 
-          // Piernas y sandalias de cuero
-          cctx.fillStyle = "#9e623c";
-          cctx.fillRect(-size * 0.1, size * 0.17, size * 0.075, size * 0.17);
-          cctx.fillRect(size * 0.025, size * 0.17, size * 0.075, size * 0.17);
-          cctx.fillStyle = "#4d2e16";
-          cctx.fillRect(-size * 0.11, size * 0.31, size * 0.09, size * 0.04);
-          cctx.fillRect(size * 0.02, size * 0.31, size * 0.09, size * 0.04);
-
-          // Túnica con tejido tradicional
-          const tunicColor = isLempira
-            ? "#b83b24"
-            : rank === 1
-              ? "#4f8241"
-              : rank === 2
-                ? "#286e63"
-                : "#7d2631";
-
-          cctx.fillStyle = tunicColor;
+          // Piernas firmes con sandalias de cuero
+          cctx.strokeStyle = "#b57449";
+          cctx.lineWidth = 3.8;
           cctx.beginPath();
-          cctx.roundRect(-size * 0.16, -size * 0.05, size * 0.32, size * 0.25, 5);
+          cctx.moveTo(-size * 0.08, size * 0.14);
+          cctx.lineTo(-size * 0.09, size * 0.33);
+          cctx.moveTo(size * 0.08, size * 0.14);
+          cctx.lineTo(size * 0.09, size * 0.33);
+          cctx.stroke();
+
+          // Túnica tejida lenca con franja geométrica
+          cctx.fillStyle = isLempira
+            ? "#b52b27"
+            : effectiveRank >= 3
+              ? "#c85a32"
+              : effectiveRank === 2
+                ? "#3c7a3e"
+                : "#5d8c4a";
+          cctx.strokeStyle = "#26180d";
+          cctx.lineWidth = 1.9;
+          cctx.beginPath();
+          cctx.roundRect(-size * 0.17, -size * 0.05, size * 0.34, size * 0.24, 5);
           cctx.fill();
           cctx.stroke();
 
-          // Franja geométrica tejida en la cintura
-          cctx.fillStyle = "#ffd95a";
-          cctx.fillRect(-size * 0.15, size * 0.12, size * 0.3, size * 0.045);
+          // Tejido decorativo en el pecho
+          cctx.fillStyle = effectiveRank >= 3 ? "#ffd95a" : "#f4e3c1";
+          cctx.fillRect(-size * 0.15, size * 0.04, size * 0.3, size * 0.045);
 
-          // Pectoral ceremonial dorado para Lempira y Capitanes (Rango 3)
-          if (isLempira || rank >= 3) {
-            cctx.fillStyle = "#f5b82e";
+          // Escudo ceremonial en Capitanes Rango 3
+          if (effectiveRank === 3 && !isLempira) {
+            cctx.fillStyle = "#d99b26";
             cctx.beginPath();
-            cctx.arc(0, size * 0.02, size * 0.07, 0, Math.PI * 2);
+            cctx.arc(-size * 0.2, size * 0.06, size * 0.12, 0, Math.PI * 2);
             cctx.fill();
             cctx.stroke();
           }
 
-          // Cabello oscuro detrás de los hombros
-          cctx.fillStyle = "#1d140e";
+          // Cabeza con rasgos detallados
+          cctx.fillStyle = "#d4956a";
           cctx.beginPath();
-          cctx.arc(0, -size * 0.15, size * 0.155, 0, Math.PI * 2);
-          cctx.fill();
-
-          // Rostro con sombreado natural
-          cctx.fillStyle = skinGrad;
-          cctx.beginPath();
-          cctx.arc(0, -size * 0.16, size * 0.135, 0, Math.PI * 2);
+          cctx.arc(0, -size * 0.18, size * 0.14, 0, Math.PI * 2);
           cctx.fill();
           cctx.stroke();
 
-          // Cejas y ojos expresivos
+          // Ojos y expresión decidida
           cctx.fillStyle = "#1d140e";
-          cctx.fillRect(-size * 0.075, -size * 0.19, size * 0.05, size * 0.018);
-          cctx.fillRect(size * 0.025, -size * 0.19, size * 0.05, size * 0.018);
           cctx.beginPath();
-          cctx.arc(-size * 0.048, -size * 0.155, size * 0.017, 0, Math.PI * 2);
-          cctx.arc(size * 0.048, -size * 0.155, size * 0.017, 0, Math.PI * 2);
+          cctx.arc(-size * 0.045, -size * 0.18, size * 0.02, 0, Math.PI * 2);
+          cctx.arc(size * 0.045, -size * 0.18, size * 0.02, 0, Math.PI * 2);
           cctx.fill();
 
-          // Banda tejida lenca en la frente
-          cctx.fillStyle = (isLempira || rank >= 3) ? "#f5b82e" : "#c4512b";
-          cctx.fillRect(-size * 0.135, -size * 0.23, size * 0.27, size * 0.048);
+          // Cinta lenca / Diadema real
+          cctx.fillStyle = isLempira ? "#ffd95a" : effectiveRank >= 3 ? "#f5b82e" : "#c85a32";
+          cctx.fillRect(-size * 0.14, -size * 0.25, size * 0.28, size * 0.05);
 
-          // Penacho de plumas de quetzal y guacamaya
-          const feathers = isLempira ? (rank >= 2 ? 5 : 3) : (rank === 3 ? 3 : rank === 2 ? 1 : 0);
+          // Penacho de plumas con degradado
+          const feathers = isLempira ? (rank >= 2 ? 5 : 4) : effectiveRank >= 3 ? 3 : effectiveRank === 2 ? 1 : 0;
           for (let f = 0; f < feathers; f++) {
-            const ox = (f - (feathers - 1) / 2) * (size * 0.068);
-            cctx.strokeStyle = f % 2 === 0 ? "#d62828" : "#2b9348";
-            cctx.lineWidth = 3.2;
-            cctx.lineCap = "round";
+            const ox = (f - (feathers - 1) / 2) * (size * 0.07);
+            cctx.strokeStyle = isLempira ? "#e63946" : "#ffd95a";
+            cctx.lineWidth = 2.8;
             cctx.beginPath();
-            cctx.moveTo(ox * 0.5, -size * 0.25);
-            cctx.quadraticCurveTo(ox * 1.1, -size * 0.36, ox * 1.35, -size * 0.44);
+            cctx.moveTo(ox * 0.5, -size * 0.27);
+            cctx.lineTo(ox * 1.35, -size * 0.45);
             cctx.stroke();
           }
 
-          // Escudo lenca de madera y cuero en Capitanes (Rango 3)
-          if (rank >= 3 && !isLempira) {
-            cctx.fillStyle = "#c9934b";
-            cctx.strokeStyle = "#26180d";
-            cctx.lineWidth = 2;
-            cctx.beginPath();
-            cctx.arc(-size * 0.18, size * 0.07, size * 0.115, 0, Math.PI * 2);
-            cctx.fill();
-            cctx.stroke();
-            cctx.fillStyle = "#c4512b";
-            cctx.beginPath();
-            cctx.arc(-size * 0.18, size * 0.07, size * 0.045, 0, Math.PI * 2);
-            cctx.fill();
-          }
-
-          // Arma orientada al enemigo (Honda o Arco largo tensado)
+          // Arma: Honda (Rango 1) o Arco de Madera Tensado (Rango 2+)
           cctx.save();
-          cctx.translate(size * 0.08, size * 0.03);
           cctx.rotate(aimAngle);
-          if (!isLempira && rank === 1) {
-            cctx.strokeStyle = "#5c3409";
+          if (effectiveRank === 1 && !isLempira) {
+            cctx.strokeStyle = "#6b3811";
             cctx.lineWidth = 2.2;
             cctx.beginPath();
-            cctx.moveTo(0, 0);
-            cctx.lineTo(size * 0.24, -size * 0.07);
+            cctx.moveTo(size * 0.1, 0);
+            cctx.lineTo(size * 0.34, 0);
             cctx.stroke();
-            cctx.fillStyle = "#8d99ae";
+            cctx.fillStyle = "#b0b8bf";
             cctx.beginPath();
-            cctx.arc(size * 0.25, -size * 0.07, size * 0.042, 0, Math.PI * 2);
+            cctx.arc(size * 0.35, 0, size * 0.05, 0, Math.PI * 2);
             cctx.fill();
           } else {
             cctx.strokeStyle = isLempira ? "#ffd95a" : "#6b3811";
             cctx.lineWidth = 2.8;
             cctx.beginPath();
-            cctx.arc(size * 0.07, 0, size * 0.19, -Math.PI * 0.45, Math.PI * 0.45);
+            cctx.arc(size * 0.15, 0, size * 0.22, -Math.PI * 0.42, Math.PI * 0.42);
             cctx.stroke();
-            // Cuerda del arco
             cctx.strokeStyle = "#fff8e8";
-            cctx.lineWidth = 1.1;
+            cctx.lineWidth = 1.2;
             cctx.beginPath();
-            cctx.moveTo(size * 0.1, -size * 0.18);
-            cctx.lineTo(size * 0.02, 0);
-            cctx.lineTo(size * 0.1, size * 0.18);
+            cctx.moveTo(size * 0.21, -size * 0.2);
+            cctx.lineTo(size * 0.13, 0);
+            cctx.lineTo(size * 0.21, size * 0.2);
             cctx.stroke();
           }
           cctx.restore();
@@ -275,138 +342,108 @@
           return;
         }
 
-        /* ---------- LA DONCELLA Y LA SABIA DE LA MONTAÑA ---------- */
-        if (kind === "maiden" || kind === "wise") {
-          const isWise = kind === "wise";
+        /* ---------- PERSONAJES COMPLEMENTARIOS: LA DONCELLA Y LA SABIA ---------- */
+        if (kind === "maiden" || kind === "wisewoman") {
+          const isWise = kind === "wisewoman";
           cctx.strokeStyle = "#26180d";
           cctx.lineWidth = 2;
 
-          // Vestimenta tradicional
-          cctx.fillStyle = isWise ? "#4a3b75" : "#c4512b";
+          cctx.fillStyle = isWise ? "#5a189a" : "#e63946";
           cctx.beginPath();
-          cctx.moveTo(-size * 0.18, size * 0.32);
-          cctx.lineTo(-size * 0.11, -size * 0.04);
-          cctx.lineTo(size * 0.11, -size * 0.04);
-          cctx.lineTo(size * 0.18, size * 0.32);
+          cctx.moveTo(-size * 0.22, size * 0.34);
+          cctx.lineTo(-size * 0.12, -size * 0.04);
+          cctx.lineTo(size * 0.12, -size * 0.04);
+          cctx.lineTo(size * 0.22, size * 0.34);
           cctx.closePath();
           cctx.fill();
           cctx.stroke();
 
           cctx.fillStyle = "#ffd95a";
-          cctx.fillRect(-size * 0.15, size * 0.22, size * 0.3, size * 0.04);
+          cctx.fillRect(-size * 0.17, size * 0.22, size * 0.34, size * 0.05);
 
-          // Trenzas largas
-          cctx.strokeStyle = isWise ? "#d8dce0" : "#1c130d";
-          cctx.lineWidth = 4.2;
+          cctx.fillStyle = "#1d140e";
           cctx.beginPath();
-          cctx.moveTo(-size * 0.13, -size * 0.14);
-          cctx.lineTo(-size * 0.17, size * 0.14);
-          cctx.moveTo(size * 0.13, -size * 0.14);
-          cctx.lineTo(size * 0.17, size * 0.14);
-          cctx.stroke();
+          cctx.arc(0, -size * 0.16, size * 0.17, 0, Math.PI * 2);
+          cctx.fill();
 
-          // Rostro
-          cctx.fillStyle = "#d4956a";
+          cctx.fillStyle = "#d99b72";
           cctx.beginPath();
-          cctx.arc(0, -size * 0.16, size * 0.135, 0, Math.PI * 2);
+          cctx.arc(0, -size * 0.16, size * 0.14, 0, Math.PI * 2);
           cctx.fill();
           cctx.stroke();
 
-          cctx.fillStyle = "#1c130d";
+          cctx.fillStyle = isWise ? "#48cae4" : "#ffd95a";
           cctx.beginPath();
-          cctx.arc(-size * 0.045, -size * 0.16, size * 0.017, 0, Math.PI * 2);
-          cctx.arc(size * 0.045, -size * 0.16, size * 0.017, 0, Math.PI * 2);
+          cctx.arc(size * 0.11, -size * 0.25, size * 0.055, 0, Math.PI * 2);
           cctx.fill();
-
-          // Cinta ceremonial
-          cctx.fillStyle = isWise ? "#7be86b" : "#ffd95a";
-          cctx.fillRect(-size * 0.135, -size * 0.23, size * 0.27, size * 0.045);
 
           cctx.restore();
           return;
         }
 
-        /* ---------- CABALLERÍA Y ALONSO DE CÁCERES (GALOPANDO) ---------- */
-        const legSwing = Math.sin(phase) * (size * 0.11);
-
+        /* ---------- SOLDADO A CABALLO Y ALONSO DE CÁCERES ---------- */
         if (kind === "cavalry" || kind === "caceres") {
           const isBoss = kind === "caceres";
-          if (isBoss) cctx.scale(1.15, 1.15);
+          const gallop = Math.sin(phase) * (size * 0.05);
+          const legSwing = Math.sin(phase) * 0.45;
 
-          // Patas del caballo en galope
-          cctx.strokeStyle = isBoss ? "#adb5bd" : "#3b2313";
-          cctx.lineWidth = 3.4;
-          cctx.lineCap = "round";
-          cctx.beginPath();
-          cctx.moveTo(-size * 0.16, size * 0.15);
-          cctx.lineTo(-size * 0.22 + legSwing, size * 0.36);
-          cctx.moveTo(-size * 0.08, size * 0.15);
-          cctx.lineTo(-size * 0.05 - legSwing, size * 0.36);
-          cctx.moveTo(size * 0.12, size * 0.15);
-          cctx.lineTo(size * 0.19 - legSwing, size * 0.36);
-          cctx.moveTo(size * 0.18, size * 0.15);
-          cctx.lineTo(size * 0.25 + legSwing, size * 0.36);
-          cctx.stroke();
+          cctx.strokeStyle = "#1d242b";
+          cctx.lineWidth = 2;
 
-          // Cola del caballo
-          cctx.strokeStyle = isBoss ? "#dee2e6" : "#21140b";
-          cctx.lineWidth = 3.5;
-          cctx.beginPath();
-          cctx.moveTo(-size * 0.25, size * 0.08);
-          cctx.quadraticCurveTo(-size * 0.36, size * 0.14 + legSwing * 0.3, -size * 0.34, size * 0.26);
-          cctx.stroke();
+          // Patas del caballo galopando
+          cctx.strokeStyle = isBoss ? "#2b2d42" : "#5c3a21";
+          cctx.lineWidth = 4;
+          [-0.2, 0.18].forEach((lx, idx) => {
+            cctx.beginPath();
+            cctx.moveTo(lx * size, size * 0.1 + gallop);
+            cctx.lineTo((lx + (idx === 0 ? legSwing : -legSwing) * 0.18) * size, size * 0.35);
+            cctx.stroke();
+          });
 
-          // Cuerpo del caballo con degradado
-          const horseGrad = cctx.createLinearGradient(0, 0, 0, size * 0.22);
-          horseGrad.addColorStop(0, hitFlash > 0 ? "#ffffff" : (isBoss ? "#f8f9fa" : "#8c5327"));
-          horseGrad.addColorStop(1, hitFlash > 0 ? "#ffffff" : (isBoss ? "#ced4da" : "#5e3516"));
-          cctx.fillStyle = horseGrad;
-          cctx.strokeStyle = "#1d1610";
+          // Cuerpo del caballo con brillo muscular
+          cctx.fillStyle = isBoss ? "#3a3d4f" : "#7f4f24";
+          cctx.strokeStyle = "#1d242b";
           cctx.lineWidth = 2;
           cctx.beginPath();
-          cctx.ellipse(0, size * 0.1, size * 0.27, size * 0.13, 0, 0, Math.PI * 2);
+          cctx.ellipse(0, size * 0.08 + gallop, size * 0.32, size * 0.15, 0, 0, Math.PI * 2);
           cctx.fill();
           cctx.stroke();
 
           // Cuello y cabeza del caballo
           cctx.beginPath();
-          cctx.moveTo(size * 0.16, size * 0.05);
-          cctx.lineTo(size * 0.28, -size * 0.14);
-          cctx.lineTo(size * 0.37, -size * 0.06);
-          cctx.lineTo(size * 0.23, size * 0.13);
+          cctx.moveTo(size * 0.2, size * 0.02 + gallop);
+          cctx.lineTo(size * 0.38, -size * 0.14 + gallop);
+          cctx.lineTo(size * 0.44, -size * 0.04 + gallop);
+          cctx.lineTo(size * 0.28, size * 0.1 + gallop);
           cctx.closePath();
           cctx.fill();
           cctx.stroke();
 
-          // Coraza del jinete
-          cctx.fillStyle = hitFlash > 0 ? "#ffffff" : (isBoss ? "#e09f1f" : "#495057");
+          // Jinete con coraza metálica
+          cctx.fillStyle = isBoss ? "#d99b26" : "#495057";
           cctx.beginPath();
-          cctx.roundRect(-size * 0.1, -size * 0.15, size * 0.21, size * 0.21, 5);
+          cctx.roundRect(-size * 0.12, -size * 0.2 + gallop, size * 0.24, size * 0.22, 4);
           cctx.fill();
           cctx.stroke();
 
-          // Rostro y casco morrión español
-          cctx.fillStyle = "#f1c29b";
+          cctx.fillStyle = "#e6b89c";
           cctx.beginPath();
-          cctx.arc(0, -size * 0.24, size * 0.1, 0, Math.PI * 2);
+          cctx.arc(0, -size * 0.3 + gallop, size * 0.11, 0, Math.PI * 2);
           cctx.fill();
           cctx.stroke();
 
+          // Casco morrión metálico
           cctx.fillStyle = isBoss ? "#ffd95a" : "#adb5bd";
           cctx.beginPath();
-          cctx.moveTo(-size * 0.15, -size * 0.26);
-          cctx.quadraticCurveTo(0, -size * 0.4, size * 0.15, -size * 0.26);
-          cctx.closePath();
+          cctx.arc(0, -size * 0.33 + gallop, size * 0.12, Math.PI, 0);
           cctx.fill();
           cctx.stroke();
 
-          if (isBoss) {
-            cctx.strokeStyle = "#d62828";
-            cctx.lineWidth = 3.5;
+          if (hitFlash > 0) {
+            cctx.fillStyle = `rgba(255, 255, 255, ${hitFlash * 0.65})`;
             cctx.beginPath();
-            cctx.moveTo(-size * 0.03, -size * 0.37);
-            cctx.quadraticCurveTo(-size * 0.14, -size * 0.44, -size * 0.18, -size * 0.35);
-            cctx.stroke();
+            cctx.arc(0, 0, size * 0.42, 0, Math.PI * 2);
+            cctx.fill();
           }
 
           cctx.restore();
@@ -414,98 +451,74 @@
         }
 
         /* ---------- INFANTERÍA ESPAÑOLA (A PIE, ARCABUCERO, EMISARIO) ---------- */
+        const legStep = Math.sin(phase) * (size * 0.08);
+        const bob = Math.abs(Math.sin(phase)) * (size * 0.03);
+
         cctx.strokeStyle = "#1d242b";
-        cctx.lineWidth = 3;
-        cctx.lineCap = "round";
+        cctx.lineWidth = 3.6;
         cctx.beginPath();
-        cctx.moveTo(-size * 0.06, size * 0.16);
-        cctx.lineTo(-size * 0.09 + legSwing, size * 0.35);
-        cctx.moveTo(size * 0.06, size * 0.16);
-        cctx.lineTo(size * 0.09 - legSwing, size * 0.35);
+        cctx.moveTo(-size * 0.07, size * 0.14 - bob);
+        cctx.lineTo(-size * 0.07 + legStep, size * 0.34);
+        cctx.moveTo(size * 0.07, size * 0.14 - bob);
+        cctx.lineTo(size * 0.07 - legStep, size * 0.34);
         cctx.stroke();
 
-        const armorGrad = cctx.createLinearGradient(-size * 0.15, 0, size * 0.15, 0);
-        if (hitFlash > 0) {
-          armorGrad.addColorStop(0, "#ffffff");
-          armorGrad.addColorStop(1, "#ffffff");
-        } else if (kind === "emissary") {
-          armorGrad.addColorStop(0, "#7b2cbf");
-          armorGrad.addColorStop(1, "#480ca8");
-        } else if (kind === "arquebusier") {
-          armorGrad.addColorStop(0, "#ae2012");
-          armorGrad.addColorStop(1, "#6b140b");
-        } else {
-          armorGrad.addColorStop(0, "#6c757d");
-          armorGrad.addColorStop(1, "#343a40");
-        }
-
-        // Peto / Coraza
-        cctx.fillStyle = armorGrad;
+        // Jubón / Coraza con degradado metálico
+        cctx.fillStyle = kind === "emissary" ? "#6f1d1b" : kind === "arquebusier" ? "#2b2d42" : "#495057";
         cctx.strokeStyle = "#1d242b";
         cctx.lineWidth = 2;
         cctx.beginPath();
-        cctx.roundRect(-size * 0.15, -size * 0.05, size * 0.3, size * 0.24, 5);
+        cctx.roundRect(-size * 0.16, -size * 0.06 - bob, size * 0.32, size * 0.24, 5);
         cctx.fill();
         cctx.stroke();
 
-        // Rostro con barba estilizada
-        cctx.fillStyle = "#f1c29b";
+        // Cabeza
+        cctx.fillStyle = "#e6b89c";
         cctx.beginPath();
-        cctx.arc(0, -size * 0.17, size * 0.13, 0, Math.PI * 2);
+        cctx.arc(0, -size * 0.19 - bob, size * 0.13, 0, Math.PI * 2);
         cctx.fill();
         cctx.stroke();
 
-        // Casco morrión español con cresta
+        // Casco Morrión con ala curva
         cctx.fillStyle = kind === "emissary" ? "#f5b82e" : "#ced4da";
         cctx.beginPath();
-        cctx.moveTo(-size * 0.19, -size * 0.21);
-        cctx.quadraticCurveTo(0, -size * 0.38, size * 0.19, -size * 0.21);
-        cctx.closePath();
+        cctx.arc(0, -size * 0.22 - bob, size * 0.14, Math.PI, 0);
         cctx.fill();
         cctx.stroke();
+        cctx.beginPath();
+        cctx.moveTo(-size * 0.19, -size * 0.22 - bob);
+        cctx.lineTo(size * 0.19, -size * 0.22 - bob);
+        cctx.stroke();
 
-        // Equipo distintivo de cada tropa
         if (kind === "footman") {
-          // Escudo metálico redondo con remache
-          cctx.fillStyle = "#dee2e6";
+          cctx.fillStyle = "#adb5bd";
           cctx.beginPath();
-          cctx.ellipse(size * 0.14, size * 0.06, size * 0.095, size * 0.145, 0, 0, Math.PI * 2);
+          cctx.ellipse(size * 0.17, size * 0.04 - bob, size * 0.09, size * 0.15, 0, 0, Math.PI * 2);
           cctx.fill();
           cctx.stroke();
-          cctx.fillStyle = "#495057";
-          cctx.beginPath();
-          cctx.arc(size * 0.14, size * 0.06, size * 0.03, 0, Math.PI * 2);
-          cctx.fill();
         } else if (kind === "arquebusier") {
-          // Arcabuz largo de madera y cañón de hierro
-          cctx.strokeStyle = "#3d2511";
-          cctx.lineWidth = 3.5;
+          cctx.fillStyle = "#3d2511";
+          cctx.fillRect(-size * 0.05, size * 0.01 - bob, size * 0.36, size * 0.055);
+          cctx.fillStyle = "#ff9f1c";
           cctx.beginPath();
-          cctx.moveTo(-size * 0.08, size * 0.07);
-          cctx.lineTo(size * 0.14, size * 0.04);
-          cctx.stroke();
-          cctx.strokeStyle = "#212529";
-          cctx.lineWidth = 2.8;
-          cctx.beginPath();
-          cctx.moveTo(size * 0.14, size * 0.04);
-          cctx.lineTo(size * 0.35, size * 0.01);
-          cctx.stroke();
+          cctx.arc(size * 0.33, size * 0.035 - bob, size * 0.035, 0, Math.PI * 2);
+          cctx.fill();
         } else if (kind === "emissary") {
-          // Estandarte de falsa tregua
-          cctx.strokeStyle = "#5c3409";
-          cctx.lineWidth = 2.4;
-          cctx.beginPath();
-          cctx.moveTo(size * 0.16, size * 0.25);
-          cctx.lineTo(size * 0.16, -size * 0.35);
-          cctx.stroke();
           cctx.fillStyle = "#fff8e8";
-          cctx.fillRect(size * 0.16, -size * 0.35, size * 0.19, size * 0.14);
-          cctx.strokeRect(size * 0.16, -size * 0.35, size * 0.19, size * 0.14);
+          cctx.fillRect(size * 0.14, -size * 0.05 - bob, size * 0.16, size * 0.14);
+          cctx.strokeRect(size * 0.14, -size * 0.05 - bob, size * 0.16, size * 0.14);
+        }
+
+        if (hitFlash > 0) {
+          cctx.fillStyle = `rgba(255, 255, 255, ${hitFlash * 0.65})`;
+          cctx.beginPath();
+          cctx.arc(0, -size * 0.04, size * 0.34, 0, Math.PI * 2);
+          cctx.fill();
         }
 
         cctx.restore();
       }
 
-      window.CerquinApp.drawAppEmblem = drawAppEmblem;
-      window.CerquinApp.drawCartoonSprite = drawCartoonSprite;
+      window.CerquinApp = window.CerquinApp || {};
+      window.CerquinApp.drawCartoonSprite = drawCharacterSprite;
     })();
