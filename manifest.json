@@ -1,24 +1,21 @@
 {
   "name": "Guardianes de Cerquín: La Historia de Lempira",
-  "short_name": "Guardianes Cerquín",
-  "description": "Videojuego educativo sobre Lempira y la resistencia lenca en Honduras.",
+  "short_name": "Guardianes Lempira",
   "start_url": "./index.html",
-  "display": "standalone",
-  "orientation": "any",
-  "background_color": "#1b2a1d",
-  "theme_color": "#273a29",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#18261a",
+  "theme_color": "#243c2c",
   "icons": [
     {
-      "src": "assets/icon-192.png",
+      "src": "assets/icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "assets/icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ]
 }

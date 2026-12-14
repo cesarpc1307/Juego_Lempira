@@ -1,5 +1,4 @@
-/* === START MODULE: DATA === */
-    (() => {
+(() => {
       "use strict";
 
       /* 6 Escenarios históricos del departamento de Lempira + Modo Infinito */
@@ -717,4 +716,3 @@
         CODEX_ENEMIES
       });
     })();
-    /* === END MODULE: DATA === */

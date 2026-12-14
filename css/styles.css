@@ -503,30 +503,71 @@
       opacity: 1;
     }
 
-    /* Menú contextual flotante sobre casilla (Control Bluetooth OK + Toque) */
+    /* Banner superior cuando se está moviendo un defensor */
+    #moving-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 52, 74, 0.96);
+      color: #fff8e8;
+      border: 3px solid #4ea8de;
+      border-radius: 16px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      z-index: 22;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* Menú contextual flotante a la par del personaje o casilla */
     #cell-action-menu {
       position: absolute;
-      background: rgba(36, 24, 14, 0.97);
+      background: rgba(34, 22, 12, 0.97);
       border: 3px solid var(--gold);
       border-radius: 16px;
       padding: 10px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      min-width: 235px;
-      max-height: 86%;
+      gap: 7px;
+      min-width: 230px;
+      max-width: min(360px, 92vw);
+      max-height: 88%;
       overflow-y: auto;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72);
       z-index: 25;
     }
 
+    #cell-action-menu.grid-mode {
+      min-width: 268px;
+      max-width: min(410px, 94vw);
+    }
+
+    #cell-action-menu.grid-mode #cell-menu-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(118px, 1fr));
+      gap: 6px;
+    }
+
+    @media (min-width: 960px) {
+      #cell-action-menu.grid-mode {
+        max-width: 450px;
+      }
+      #cell-action-menu.grid-mode #cell-menu-options {
+        grid-template-columns: repeat(3, minmax(116px, 1fr));
+      }
+    }
+
     .cell-menu-title {
-      font-size: 0.85rem;
+      font-size: clamp(0.84rem, 1.35vw, 0.98rem);
       font-weight: 900;
       color: var(--gold-bright);
       text-align: center;
-      padding-bottom: 4px;
-      border-bottom: 1px solid rgba(255, 224, 71, 0.3);
+      padding-bottom: 5px;
+      border-bottom: 1.5px solid rgba(255, 224, 71, 0.35);
     }
 
     .cell-menu-btn {
@@ -545,11 +586,59 @@
       cursor: pointer;
     }
 
+    /* Tarjeta visual con ícono y nombre dentro de la cuadrícula de selección */
+    .cell-menu-btn.unit-tile {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 6px;
+      gap: 3px;
+      min-height: 82px;
+    }
+
+    .cell-menu-btn.unit-tile.too-expensive {
+      opacity: 0.58;
+    }
+
+    .cell-menu-btn.unit-tile canvas {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      background: #e6d5b5;
+      border: 1.5px solid #b5976b;
+    }
+
+    .cell-menu-btn.unit-tile .tile-name {
+      font-size: clamp(0.78rem, 1.2vw, 0.9rem);
+      font-weight: 900;
+      color: var(--ink-dark);
+      line-height: 1.1;
+    }
+
+    .cell-menu-btn.unit-tile .tile-cost {
+      font-size: clamp(0.76rem, 1.15vw, 0.86rem);
+      font-weight: 900;
+      color: #8f4908;
+    }
+
+    .cell-menu-btn.move-opt {
+      background: #e1f2fc;
+      border-color: #277da1;
+      color: #103b52;
+    }
+
+    .cell-menu-btn.sell-opt {
+      background: #fce7e0;
+      border-color: #c85a32;
+      color: #6b220a;
+    }
+
     .cell-menu-btn.cancel {
       background: #c85a32;
       border-color: #7d2e12;
       color: #fff;
       justify-content: center;
+      grid-column: 1 / -1;
     }
 
     /* Barra Inferior de Construcción y Poderes */
@@ -696,78 +785,6 @@
 
     .power-btn .unit-cost {
       color: #7be86b;
-    }
-
-    /* Panel contextual de Mejorar / Mover / Quitar */
-    #upgrade-panel {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: #f5e6c8;
-      border: 2.5px solid var(--gold);
-      border-radius: 12px;
-      padding: 4px 10px;
-      min-height: 54px;
-      flex-wrap: wrap;
-    }
-
-    .upgrade-info {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.15;
-      margin-right: 4px;
-    }
-
-    .upgrade-info strong {
-      font-size: clamp(0.84rem, 1.35vw, 0.96rem);
-      color: var(--ink-dark);
-    }
-
-    .upgrade-info span {
-      font-size: clamp(0.74rem, 1.15vw, 0.84rem);
-      font-weight: 700;
-      color: var(--forest);
-    }
-
-    .btn-manage {
-      min-height: 44px;
-      padding: 0 12px;
-      border-radius: 10px;
-      border: 2px solid #1d5717;
-      background: linear-gradient(180deg, #6bd65c 0%, #3b9630 100%);
-      color: #fff;
-      font-weight: 900;
-      font-size: clamp(0.8rem, 1.3vw, 0.92rem);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .btn-manage.move {
-      background: linear-gradient(180deg, #4ea8de 0%, #277da1 100%);
-      border-color: #184e77;
-    }
-
-    .btn-manage.sell {
-      background: linear-gradient(180deg, #e76f51 0%, #c85a32 100%);
-      border-color: #7d2e12;
-    }
-
-    .btn-manage.disabled {
-      background: #9c9283;
-      border-color: #6b6357;
-    }
-
-    .btn-close-sel {
-      min-width: 44px;
-      min-height: 44px;
-      border-radius: 10px;
-      border: 2px solid #5c4632;
-      background: #7c6650;
-      color: #fff;
-      font-weight: 900;
-      cursor: pointer;
     }
 
     /* ================= MODALES COMPARTIDOS ================= */

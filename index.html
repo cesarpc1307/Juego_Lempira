@@ -1,28 +1,24 @@
 <!DOCTYPE html>
-<html lang="es"><head>
-
-
-
-
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#243c2c">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Guardianes Lempira">
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#243c2c" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
   <title>Guardianes de Cerquín: La Historia de Lempira</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body class="">
-  <div id="app">
+<body>
+<div id="app">
     <!-- ==================== PANTALLA DE INICIO ==================== -->
-    <section id="start-screen" aria-label="Pantalla de inicio">
+    <section id="start-screen" aria-label="Pantalla de inicio" class="">
       <div class="start-card">
         <div class="start-top-bar">
-          <button type="button" id="active-profile-chip" class="profile-chip" data-nav="start">
+          <button type="button" id="active-profile-chip" class="profile-chip nav-focus" data-nav="start">
             <span id="profile-totem-display">🐆</span>
             <span id="profile-name-display">Guerrero Lenca</span>
-            <span>• ✨ <strong id="profile-gold-display">20</strong></span>
+            <span>• ✨ <strong id="profile-gold-display">319</strong></span>
             <span style="font-size:0.8em; color:#8f4908;">(Cambiar)</span>
           </button>
 
@@ -75,7 +71,49 @@
         </div>
 
         <!-- Selector de Escenarios -->
-        <div class="level-grid" id="scenario-list"></div>
+        <div class="level-grid" id="scenario-list"><button type="button" class="level-card unlocked " data-nav="start">
+            <div class="level-info">
+              <strong>1. Valle de Gracias: El Pacto</strong>
+              <span>1 camino • Río y puente de madera</span>
+            </div>
+            <span class="badge-unlocked">⭐⭐⭐</span>
+          </button><button type="button" class="level-card unlocked " data-nav="start">
+            <div class="level-info">
+              <strong>2. Laderas de Gualapa</strong>
+              <span>2 entradas • Senderos convergentes</span>
+            </div>
+            <span class="badge-unlocked">⭐⭐⭐</span>
+          </button><button type="button" class="level-card unlocked selected-stage" data-nav="start">
+            <div class="level-info">
+              <strong>3. Peñón de Cerquín</strong>
+              <span>2 entradas + 1 Túnel de montaña</span>
+            </div>
+            <span class="badge-unlocked">Disponible</span>
+          </button><button type="button" class="level-card locked " data-nav="start">
+            <div class="level-info">
+              <strong>4. Cumbre del Congolón</strong>
+              <span>2 rutas independientes en sierra</span>
+            </div>
+            <span class="badge-locked">🔒 Bloqueado</span>
+          </button><button type="button" class="level-card locked " data-nav="start">
+            <div class="level-info">
+              <strong>5. Sierra de Coyocutena</strong>
+              <span>3 flancos + Túnel subterráneo</span>
+            </div>
+            <span class="badge-locked">🔒 Bloqueado</span>
+          </button><button type="button" class="level-card locked " data-nav="start">
+            <div class="level-info">
+              <strong>6. Piedra Parada: Resistencia Final</strong>
+              <span>3 entradas + 2 Túneles • Jefe Final</span>
+            </div>
+            <span class="badge-locked">🔒 Bloqueado</span>
+          </button><button type="button" class="level-card locked " data-nav="start">
+            <div class="level-info">
+              <strong>7. Guardianes de Celaque (Infinito)</strong>
+              <span>Oleadas sin fin • Récord de supervivencia</span>
+            </div>
+            <span class="badge-locked">🔒 Bloqueado</span>
+          </button></div>
 
         <button type="button" id="btn-start-game" class="btn-play" data-nav="start">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -90,17 +128,17 @@
     <section id="game-screen" class="hidden" aria-label="Tablero de juego">
       <header class="top-hud">
         <div class="hud-stats">
-          <div class="stat-pill" id="pill-lives" title="Resistencia del Peñón">
+          <div class="stat-pill flash-damage" id="pill-lives" title="Resistencia del Peñón">
             <span>🛡️ Peñón: <strong id="hud-lives">12</strong></span>
           </div>
-          <div class="stat-pill" id="pill-cacao" title="Semillas de Cacao">
-            <span>🌰 Cacao: <strong id="hud-cacao">145</strong></span>
+          <div class="stat-pill flash-damage flash-cacao" id="pill-cacao" title="Semillas de Cacao">
+            <span>🌰 Cacao: <strong id="hud-cacao">220</strong></span>
           </div>
           <div class="stat-pill" id="pill-wave" title="Oleada actual">
-            <span>🚩 Oleada <strong id="hud-wave">1</strong>/<strong id="hud-max-waves">5</strong></span>
+            <span>🚩 Oleada <strong id="hud-wave">1</strong>/<strong id="hud-max-waves">6</strong></span>
           </div>
           <div class="stat-pill" style="border-color: rgba(123,232,107,0.45);">
-            <span id="hud-scenario-name">Cerquín</span>
+            <span id="hud-scenario-name">Peñón de Cerquín</span>
           </div>
         </div>
 
@@ -117,20 +155,28 @@
         <!-- Cartel Central Automático de Cuenta Regresiva (3 segundos) -->
         <div id="wave-countdown-banner" class="hidden" role="status">
           <span id="wave-cd-title" style="font-weight:900; font-size:clamp(0.95rem, 1.8vw, 1.2rem);">⚔️ Oleada 1 en camino...</span>
-          <span class="cd-number" id="wave-cd-num">3</span>
+          <span class="cd-number" id="wave-cd-num">1</span>
         </div>
 
-        <div id="toast-banner" role="status" aria-live="polite" class="">📦 Carpeta ZIP descargada con archivos separados</div>
-        <canvas id="game-canvas" width="980" height="560" aria-label="Mapa táctico de las montañas de Lempira"></canvas>
+        <!-- Banner de traslado con cancelación inmediata -->
+        <div id="moving-banner" class="hidden" role="status">
+          <span id="moving-banner-text" style="font-weight:900; font-size:clamp(0.88rem, 1.5vw, 1.05rem);">⇄ Elige una zona verde para mover a Rueda de Doble Corona</span>
+          <button type="button" id="btn-cancel-move" class="btn-hud secondary" style="background:#c85a32; border-color:#7d2e12;">
+            ✕ Cancelar movimiento
+          </button>
+        </div>
 
-        <!-- Menú contextual flotante sobre casilla (Control Bluetooth OK + Toque) -->
-        <div id="cell-action-menu" class="hidden" role="menu">
-          <div class="cell-menu-title" id="cell-menu-title">Casilla</div>
-          <div id="cell-menu-options" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div id="toast-banner" role="status" aria-live="polite" class="">Necesitas 40 semillas de cacao</div>
+        <canvas id="game-canvas" width="980" height="551" aria-label="Mapa táctico de las montañas de Lempira" style="width: 784px; height: 441px;"></canvas>
+
+        <!-- Menú contextual flotante a la par del personaje o casilla -->
+        <div id="cell-action-menu" class="hidden" role="menu" style="left: 700.35px; top: 156.238px;">
+          <div class="cell-menu-title" id="cell-menu-title">Lempira (Rango 1 • ❤️ 175/175)</div>
+          <div id="cell-menu-options" style="gap: 6px; display: flex; flex-direction: column;"><button type="button" class="cell-menu-btn nav-focus"><span>⬆ Mejorar: Lempira • Señor de la Sierra</span><strong style="color:#8f4908;">90 🌰</strong></button><button type="button" class="cell-menu-btn move-opt"><span>⇄ Mover de lugar</span><strong style="color:#8f4908;">Gratis</strong></button><button type="button" class="cell-menu-btn sell-opt"><span>✕ Retirar defensor</span><strong style="color:#8f4908;">+59 🌰</strong></button><button type="button" class="cell-menu-btn cancel"><span>Cerrar</span></button></div>
         </div>
       </main>
 
-      <!-- Barra Inferior de 7 Defensores + 3 Poderes Especiales -->
+      <!-- Barra Inferior de 7 Defensores + 3 Poderes Especiales (Siempre visible) -->
       <footer class="bottom-dock" id="bottom-dock">
         <div id="dock-build-group" style="display:flex; gap:5px; flex-wrap:wrap; justify-content:center; align-items:center;">
           <button type="button" class="unit-btn" id="btn-unit-warrior" data-unit="warrior" data-nav="game-dock">
@@ -223,7 +269,7 @@
             <div class="unit-meta">
               <span class="unit-name">Fuego Ocote</span>
               <span class="unit-desc">35 🌰 • Quema ruta</span>
-              <span class="unit-cost" id="cd-text-fire">Listo</span>
+              <span class="unit-cost" id="cd-text-fire">35 🌰</span>
             </div>
             <div class="power-cd-overlay" id="cd-bar-fire" style="width:100%;"></div>
           </button>
@@ -239,18 +285,6 @@
             <div class="power-cd-overlay" id="cd-bar-ambush" style="width:100%;"></div>
           </button>
         </div>
-
-        <!-- Panel contextual al seleccionar un defensor colocado: Mejorar / Mover / Quitar -->
-        <div id="upgrade-panel" class="hidden">
-          <div class="upgrade-info">
-            <strong id="selected-tower-title">Guerrero Lenca (Rango 1)</strong>
-            <span id="selected-tower-stats">Siguiente: Arquero • Mayor alcance y daño</span>
-          </div>
-          <button type="button" id="btn-upgrade-tower" class="btn-manage" data-nav="game-manage">⬆ Mejorar</button>
-          <button type="button" id="btn-move-tower" class="btn-manage move" data-nav="game-manage">⇄ Mover</button>
-          <button type="button" id="btn-sell-tower" class="btn-manage sell" data-nav="game-manage">✕ Quitar</button>
-          <button type="button" id="btn-close-upgrade" class="btn-close-sel" data-nav="game-manage">Cerrar</button>
-        </div>
       </footer>
     </section>
 
@@ -261,12 +295,10 @@
           <canvas id="story-portrait" class="story-portrait" width="130" height="130"></canvas>
           <div>
             <div class="story-speaker" id="story-speaker">La Doncella de la Sierra</div>
-            <p class="story-text" id="story-text">
-              ¡Lempira, algunas tropas se acercan por las cumbres y quieren hacerte daño!
-            </p>
+            <p class="story-text" id="story-text">¡Lempira! Estamos en Peñón de Cerquín. Traes +35 🌰 de reserva de tu victoria anterior. Coloca Guerreros Lencas (15 🌰) y Sembradores de Cacao (40 🌰) antes de que llegue la primera oleada.</p>
           </div>
         </div>
-        <button type="button" id="btn-story-ok" class="btn-play" data-nav="modal-story">
+        <button type="button" id="btn-story-ok" class="btn-play nav-focus" data-nav="modal-story">
           ✓ Entendido (OK)
         </button>
       </div>
@@ -277,13 +309,13 @@
       <div class="modal-card" style="max-width: 820px;">
         <div class="modal-header">
           <h2 class="modal-title">📖 Códice de Lempira: Aliados e Invasores</h2>
-          <button type="button" id="btn-close-codex" class="btn-hud secondary" data-nav="modal-codex">✕ Cerrar</button>
+          <button type="button" id="btn-close-codex" class="btn-hud secondary nav-focus" data-nav="modal-codex">✕ Cerrar</button>
         </div>
         <div class="codex-tabs">
           <button type="button" id="tab-codex-defenders" class="tab-btn active" data-nav="modal-codex">🛡️ Defensores y Poderes</button>
           <button type="button" id="tab-codex-enemies" class="tab-btn" data-nav="modal-codex">⚔️ Tropas Invasoras</button>
         </div>
-        <div class="codex-grid" id="codex-grid"></div>
+        <div class="codex-grid" id="codex-grid"><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Guerrero Lenca (Rango 1)</strong><span class="cost-tag">15 Cacao</span><p>Muy económico para desplegar varios rápido. Al sobrevivir y subir de rango se convierte en Arquero y luego en Capitán (Colohel, Agaltel, Copán Galel o Cicumba).</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Sembrador de Cacao</strong><span class="cost-tag">40 Cacao (+45 Nv.2)</span><p>Cultiva cacao en las laderas y cosecha +18 semillas cada pocos segundos para financiar todo tu ejército.</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Sabia de la Niebla</strong><span class="cost-tag">65 Cacao (+60 Nv.2)</span><p>Invoca la bruma fría de Celaque a su alrededor, ralentizando a la mitad a caballos y tropas que entren en su círculo.</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Rueda de Flechas</strong><span class="cost-tag">75 Cacao (+65 Nv.2)</span><p>Ingenio giratorio de madera que dispara 8 flechas en todas direcciones a la vez. Devastador en curvas y cruces.</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Lanzarrocas de Barranco</strong><span class="cost-tag">85 Cacao (+75 Nv.2)</span><p>Arroja peñascos pesados que aplastan grupos enteros de soldados con daño en área.</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Lempira • Señor de la Sierra</strong><span class="cost-tag">90 Cacao (+90 Nv.2)</span><p>Héroe máximo de los pueblos lencas. Su arco largo alcanza grandes distancias con enorme precisión.</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Atalaya de Vigía Lenca</strong><span class="cost-tag">100 Cacao (+95 Nv.2)</span><p>Torre elevada cuyas lanzas infligen más del DOBLE DE DAÑO contra Soldados a Caballo.</p></div></div><div class="codex-item"><canvas width="76" height="76"></canvas><div><strong>Poderes: Avispas, Fuego Ocote y Emboscada</strong><span class="cost-tag">Botones Q / E / R</span><p>Lanza panales de avispas que espantan caballos, flechas encendidas con ocote o guerreros emboscados sobre el camino.</p></div></div></div>
       </div>
     </div>
 
@@ -291,7 +323,7 @@
     <div id="village-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card" style="max-width: 720px;">
         <div class="modal-header">
-          <h2 class="modal-title">🛖 Aldea Lenca (Cacao Dorado: ✨ <span id="village-gold-cacao">20</span>)</h2>
+          <h2 class="modal-title">🛖 Aldea Lenca (Cacao Dorado: ✨ <span id="village-gold-cacao">0</span>)</h2>
           <button type="button" id="btn-close-village" class="btn-hud secondary" data-nav="modal-village">✕ Cerrar</button>
         </div>
         <p style="font-weight:700; color:var(--ink-muted);">
@@ -334,7 +366,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title">⚙️ Configuración del Juego</h2>
-          <button type="button" id="btn-close-settings" class="btn-hud secondary" data-nav="modal-settings">✕ Cerrar</button>
+          <button type="button" id="btn-close-settings" class="btn-hud secondary nav-focus" data-nav="modal-settings">✕ Cerrar</button>
         </div>
 
         <div class="setting-row">
@@ -397,24 +429,20 @@
     <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card" style="max-width: 540px; text-align: center;">
         <div id="modal-badge" style="font-size: 3rem;">🏆</div>
-        <h2 class="modal-title" id="modal-title">¡Victoria en las Montañas de Lempira!</h2>
+        <h2 class="modal-title" id="modal-title">¡Victoria en Laderas de Gualapa!</h2>
         <div id="modal-stars" style="font-size: 1.8rem;">⭐⭐⭐</div>
-        <p style="font-weight:700; color:var(--ink-muted); line-height:1.45;" id="modal-body"></p>
+        <p style="font-weight:700; color:var(--ink-muted); line-height:1.45;" id="modal-body">Protegiste el Peñón con 10 escudos. Misión: +55 ✨ | Cosecha sobrante (1105 🌰): +110 ✨ (Total: +165 Cacao Dorado ✨) y +35 🌰 de caravana para la siguiente batalla.</p>
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <button type="button" id="btn-modal-next" class="btn-hud" data-nav="modal-end">➡ Siguiente Misión</button>
+          <button type="button" id="btn-modal-next" class="btn-hud nav-focus" data-nav="modal-end">➡ Siguiente Misión</button>
           <button type="button" id="btn-modal-retry" class="btn-hud secondary" data-nav="modal-end">↻ Reintentar</button>
           <button type="button" id="btn-modal-home" class="btn-hud secondary" data-nav="modal-end">Inicio</button>
         </div>
       </div>
     </div>
   </div>
-
-  <script src="js/audio.js"></script><script src="js/data.js"></script><script src="js/sprites.js"></script><script src="js/game.js"></script>
-
-  
-
-  
-
-  
-
-</body></html>
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

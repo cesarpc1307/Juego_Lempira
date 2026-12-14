@@ -1,5 +1,4 @@
-/* === START MODULE: AUDIO === */
-    (() => {
+(() => {
       "use strict";
 
       class LencaAudioEngine {
@@ -115,4 +114,3 @@
       window.CerquinApp = window.CerquinApp || {};
       window.CerquinApp.LencaAudioEngine = LencaAudioEngine;
     })();
-    /* === END MODULE: AUDIO === */
