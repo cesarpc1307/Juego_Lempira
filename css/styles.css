@@ -48,6 +48,7 @@
 
     .hidden {
       display: none !important;
+      pointer-events: none !important;
     }
 
     .nav-focus,
@@ -70,6 +71,8 @@
         radial-gradient(circle at 50% 10%, rgba(245, 184, 46, 0.24) 0%, transparent 55%),
         linear-gradient(180deg, #355844 0%, #243c2c 55%, #17261c 100%);
       overflow: hidden;
+      position: relative;
+      z-index: 2;
     }
 
     .start-card {
@@ -586,7 +589,6 @@
       cursor: pointer;
     }
 
-    /* Tarjeta visual con ícono y nombre dentro de la cuadrícula de selección */
     .cell-menu-btn.unit-tile {
       flex-direction: column;
       justify-content: center;

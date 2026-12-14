@@ -25,13 +25,11 @@
         cctx.save();
         cctx.translate(x, y);
 
-        // Sombra realista en tierra
         cctx.fillStyle = "rgba(0, 0, 0, 0.28)";
         cctx.beginPath();
         cctx.ellipse(0, size * 0.35, size * 0.28, size * 0.095, 0, 0, Math.PI * 2);
         cctx.fill();
 
-        /* ---------- ATALAYA DE VIGÍA LENCA ---------- */
         if (kind === "tower") {
           const w = size * 0.56;
           const h = size * 0.72;
@@ -89,7 +87,6 @@
           return;
         }
 
-        /* ---------- SEMBRADOR DE CACAO ---------- */
         if (kind === "planter") {
           cctx.strokeStyle = "#26180d";
           cctx.lineWidth = 1.9;
@@ -129,7 +126,6 @@
           return;
         }
 
-        /* ---------- SABIA DE LA NIEBLA DE CELAQUE ---------- */
         if (kind === "mist") {
           cctx.strokeStyle = "#26180d";
           cctx.lineWidth = 1.9;
@@ -170,7 +166,6 @@
           return;
         }
 
-        /* ---------- RUEDA DE FLECHAS (BALLESTA ROTATORIA) ---------- */
         if (kind === "wheel") {
           cctx.save();
           cctx.rotate(aimAngle);
@@ -203,7 +198,6 @@
           return;
         }
 
-        /* ---------- LANZARROCAS DE BARRANCO ---------- */
         if (kind === "catapult") {
           cctx.strokeStyle = "#26180d";
           cctx.lineWidth = 2;
@@ -236,7 +230,6 @@
           return;
         }
 
-        /* ---------- GUERREROS LENCAS, CAPITANES Y LEMPIRA ---------- */
         if (kind === "warrior" || kind === "lempira") {
           const isLempira = kind === "lempira";
           const effectiveRank = isLempira ? rank + 2 : rank;
@@ -333,7 +326,6 @@
           return;
         }
 
-        /* ---------- PERSONAJES COMPLEMENTARIOS: LA DONCELLA Y LA SABIA ---------- */
         if (kind === "maiden" || kind === "wisewoman") {
           const isWise = kind === "wisewoman";
           cctx.strokeStyle = "#26180d";
@@ -372,7 +364,6 @@
           return;
         }
 
-        /* ---------- SOLDADO A CABALLO Y ALONSO DE CÁCERES ---------- */
         if (kind === "cavalry" || kind === "caceres") {
           const isBoss = kind === "caceres";
           const gallop = Math.sin(phase) * (size * 0.05);
@@ -432,7 +423,6 @@
           return;
         }
 
-        /* ---------- INFANTERÍA ESPAÑOLA (A PIE, ARCABUCERO, EMISARIO) ---------- */
         const legStep = Math.sin(phase) * (size * 0.08);
         const bob = Math.abs(Math.sin(phase)) * (size * 0.03);
 

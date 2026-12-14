@@ -1,7 +1,6 @@
 (() => {
       "use strict";
 
-      /* 6 Escenarios históricos del departamento de Lempira + Modo Infinito */
       const SCENARIOS = [
         {
           id: 0,
@@ -199,7 +198,6 @@
         }
       ];
 
-      /* Mejoras permanentes de la Aldea Lenca */
       const VILLAGE_UPGRADES = [
         {
           id: "cacaoReserve",

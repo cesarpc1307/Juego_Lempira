@@ -2,8 +2,7 @@
   "name": "Guardianes de Cerquín: La Historia de Lempira",
   "short_name": "Guardianes Lempira",
   "start_url": "./index.html",
-  "display": "fullscreen",
-  "orientation": "landscape",
+  "display": "standalone",
   "background_color": "#18261a",
   "theme_color": "#243c2c",
   "icons": [
